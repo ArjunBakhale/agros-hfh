@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+**/drizzle/
+**/.next/
+**/next-env.d.ts
+**/node_modules/

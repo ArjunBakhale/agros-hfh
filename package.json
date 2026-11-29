@@ -1,0 +1,19 @@
+{
+  "name": "agros-platform",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "typecheck": "tsc && pnpm --filter @agros/web typecheck",
+    "lint": "eslint apps packages services tests && prettier --check '**/*.{ts,tsx,mjs}'",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.0.0",
+    "eslint": "^9",
+    "prettier": "^3",
+    "tsx": "^4",
+    "@types/node": "^24"
+  }
+}

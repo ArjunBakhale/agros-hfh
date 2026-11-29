@@ -1,0 +1,14 @@
+{
+  "name": "@agros/database",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "drizzle-orm": "^0.45",
+    "postgres": "^3.4",
+    "tsx": "^4"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31"
+  }
+}

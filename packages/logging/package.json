@@ -1,0 +1,9 @@
+{
+  "name": "@agros/logging",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "pino": "^10"
+  }
+}
