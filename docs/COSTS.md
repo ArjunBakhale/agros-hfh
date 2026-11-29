@@ -1,5 +1,9 @@
 # Pilot costs
 
+**Current project budget is $30 total per month.** Use the local synthetic demo for development. `make dev` and `make smoke` use local containers and mocked voice providers, giving this path $0 in incremental AWS, LiveKit and Twilio charges. Keep hosted staging and its release workflow disabled under this budget.
+
+For an occasional synthetic voice demo, the developer can run the agent on their computer during the demo, alongside the API and PostgreSQL. The agent connects outbound to a LiveKit Build project in dev mode. Keep the API on loopback. The computer must stay awake for the session. Start with a browser or microphone. A US local Twilio number adds $1.15/month plus carrier charges if telephone testing is needed. As an example, 30 inbound US local minutes add about $0.10 in Twilio usage. Budget separately for LiveKit usage beyond included allowances where available, Bedrock tokens, taxes and fees. This is a development option with synthetic inputs only. [Local setup](LOCAL_DEVELOPMENT.md) · [LiveKit Agents](https://github.com/livekit/agents) · [LiveKit pricing](https://livekit.com/pricing.md) · [Twilio pricing](https://www.twilio.com/en-us/sip-trunking/pricing/us)
+
 Staging provisions a single NAT gateway, small single-AZ RDS PostgreSQL instance and one task per running service. The NAT gateway, public IPv4, ALB, NLB, WAF, RDS, Fargate, PrivateLink, provisioned agent capacity and telephone number can generate charges even without a completed call. NAT in one AZ reduces fixed costs but adds a failure dependency and may incur inter-AZ traffic.
 
 Call-driven costs include PSTN minutes, LiveKit media and hosting, STT, TTS, Bedrock input/output, and regional data transfer. Storage, backups, ECR images, state versions, KMS, Secrets Manager, SQS and CloudWatch usage also accumulate. Production defaults add redundant tasks, NAT per selected AZ, Multi-AZ database and longer backups. Confirm vendor plan eligibility and current rates before enabling a service.
@@ -8,7 +12,7 @@ Set AWS budgets, select vendor spending notifications and restrict Twilio destin
 
 ## Staging decision
 
-**Proposal dated 2026-11-29, USD, synthetic use only.** LiveKit's billing dashboard showed the staging project on Build. Its CLI showed zero agents, links, SIP trunks and dispatch rules. Private Links are a Scale feature. AWS discovery succeeded in the existing management account. It found the required AZ, an active Nova Micro profile, no public hosted zones and no GitHub OIDC provider. The staging member account has yet to be selected. Twilio CLI is installed on the operator workstation, with no authenticated profile. Number ownership, destination-specific rates and tax remain unverified.
+**Deferred full-stack estimate dated 2026-11-29, USD. This configuration exceeds the monthly budget.** LiveKit's billing dashboard showed the staging project on Build. Its CLI showed zero agents, links, SIP trunks and dispatch rules. Private Links are a Scale feature. AWS discovery succeeded in the existing management account. It found the required AZ, an active Nova Micro profile, no public hosted zones and no GitHub OIDC provider. The staging member account has yet to be selected. Twilio CLI is installed on the operator workstation, with no authenticated profile. Number ownership, destination-specific rates and tax remain unverified.
 
 | Item | Quantity and pricing assumption | Idle month (730 hours) |
 |---|---|---:|
@@ -24,12 +28,9 @@ Set AWS budgets, select vendor spending notifications and restrict Twilio destin
 
 **Idle 730-hour month:** about **$690–710 before tax**, plus the annual domain charge when due. This assumes low traffic, no reserved capacity, no premium support, and no extra observability subscriptions. The three public IPv4 addresses belong to the NAT and the two public ALB zones. The consumer endpoint is on LiveKit's side. Reconcile the actual invoice before a second billing period.
 
-### One authorization package
+### Reconsidering hosted staging
 
-1. Use a dedicated non-production AWS member account in us-east-1, LiveKit staging in us-east and a dedicated Twilio test account or subaccount. Supply an unused member-account email, billing-alert recipient, and consenting test endpoint privately. Confirm control of the chosen domain and number. Record their IDs outside the repo.
-2. Review one staging change set covering scoped SSO operator access, Terraform state/OIDC and staging resources, ECR/ECS deployment, assumed-role Bedrock credentials in LiveKit, the Scale plan with one link, the staging GitHub environment, secure SIP routing and two staff calls. If LiveKit accepts a different checkout price, domain is premium, or the required access exceeds the reviewed scope, revise the quote first.
-3. Proposed first-period **authorization ceiling $750 total**, including fees/tax. Confirm actual checkout and projected usage fit the ceiling. Schedule teardown 24 hours after the first billable resource is created. AWS budget alerts at 50%, 80% and 100% are notifications. Give the operator permission to stop test traffic, scale down, remove the staged compute/network/link and downgrade LiveKit at the end. Preserve Terraform state and the recovery snapshot. Review their ongoing storage/key cost. Confirm separately whether the operator may release the number and remove DNS; until released the number renews, and the domain remains registered for its paid term.
-4. The account owner handles MFA, legal terms, registrar contact verification, domain and number purchases, and vendor payment screens. Do not supply passwords, tokens or staff phone numbers in a PR. Complete BAAs and hospital sign-off before any PHI. The initial quote covers synthetic staging only.
+A future hospital-funded rehearsal needs a separately approved budget, dedicated non-production account, domain, scoped access, verified provider terms and a teardown date. The owner handles purchases, billing and legal approvals. The current budget covers local development and bounded synthetic testing only.
 
 ### Completion and teardown evidence
 
