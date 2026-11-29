@@ -11,7 +11,7 @@
   "scripts": {
     "build": "next build --webpack",
     "typecheck": "tsc --noEmit",
-    "start": "next start"
+    "start": "node --import ./check-env.mjs node_modules/next/dist/bin/next start"
   },
   "devDependencies": {
     "@types/react": "^19",

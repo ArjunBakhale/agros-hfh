@@ -14,6 +14,7 @@ test:
 smoke: dev
 	set -a && . ./.env && set +a && cd services/agent && AGROS_INTEGRATION=1 uv run --frozen pytest -q -k real_api
 lint:
+	pnpm exec tsx services/api/src/openapi.ts | diff - docs/openapi.json
 	pnpm lint
 	pnpm typecheck
 	cd services/agent && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy *.py
@@ -24,5 +25,6 @@ terraform-fmt:
 	terraform fmt -check -recursive infrastructure
 terraform-validate: terraform-fmt
 	@set -e; for dir in infrastructure/terraform/bootstrap infrastructure/terraform/environments/*; do terraform -chdir=$$dir init -input=false -backend=false && terraform -chdir=$$dir validate; done
+	terraform -chdir=infrastructure/terraform/environments/staging test
 plan-staging:
 	terraform -chdir=infrastructure/terraform/environments/staging plan -input=false

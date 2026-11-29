@@ -4,12 +4,13 @@ resource "aws_acm_certificate" "tls" {
   validation_method         = "DNS"
   lifecycle { create_before_destroy = true }
 }
+locals { validation_records = { for item in aws_acm_certificate.tls.domain_validation_options : item.domain_name => item } }
 resource "aws_route53_record" "validation" {
-  for_each = { for item in aws_acm_certificate.tls.domain_validation_options : item.domain_name => item }
+  for_each = toset([var.web_domain, var.api_domain])
   zone_id  = var.zone_id
-  name     = each.value.resource_record_name
-  type     = each.value.resource_record_type
-  records  = [each.value.resource_record_value]
+  name     = local.validation_records[each.key].resource_record_name
+  type     = local.validation_records[each.key].resource_record_type
+  records  = [local.validation_records[each.key].resource_record_value]
   ttl      = 60
 }
 resource "aws_acm_certificate_validation" "tls" {

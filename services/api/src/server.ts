@@ -1,13 +1,8 @@
 import Fastify from "fastify";
 import { timingSafeEqual, createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  callParams,
-  startBody,
-  topics,
-  interest,
-  reason,
-} from "@agros/contracts";
+import { callParams, startBody, topics } from "@agros/contracts";
+import { recordAction } from "./call-service.ts";
 import { log } from "@agros/logging";
 import { Repository, DomainError } from "./repository.ts";
 function matches(header: string | undefined, token: string) {
@@ -26,6 +21,7 @@ export function server(
   });
   app.addHook("onRequest", async (req, reply) => {
     reply.header("x-request-id", req.id);
+    z.strictObject({}).parse(req.query);
     if (req.routeOptions.url?.startsWith("/v1/")) {
       const read =
         req.method === "GET" && req.routeOptions.url.startsWith("/v1/calls");
@@ -97,13 +93,7 @@ export function server(
   ] as const) {
     app.post("/v1/calls/:callId/" + action, async (req, reply) => {
       const id = callParams.parse(req.params).callId;
-      const value =
-        action === "interest"
-          ? interest.parse(req.body).topic
-          : action === "complete"
-            ? (z.strictObject({}).parse(req.body), undefined)
-            : reason.parse(req.body).reason;
-      await repo.record(id, action, value);
+      await recordAction(repo, id, action, req.body);
       return reply.code(204).send();
     });
   }

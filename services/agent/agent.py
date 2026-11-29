@@ -1,4 +1,5 @@
 import logging
+import sys
 from pathlib import Path
 from uuid import uuid4
 
@@ -108,4 +109,6 @@ async def entrypoint(ctx: JobContext) -> None:
 if __name__ == "__main__":
     # SDK diagnostics can contain utterances, SIP identities and provider errors.
     logging.disable(logging.CRITICAL)
+    if len(sys.argv) > 1 and sys.argv[1] in {"start", "dev", "console"}:
+        Settings()  # type: ignore[call-arg]
     cli.run_app(server)

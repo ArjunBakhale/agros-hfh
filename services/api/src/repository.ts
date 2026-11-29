@@ -9,8 +9,7 @@ import {
   audit,
   type Database,
 } from "@agros/database";
-import type { topics, reason } from "@agros/contracts";
-import type { z } from "zod";
+import type { CallCommand } from "./call-service.ts";
 export class DomainError extends Error {
   constructor(
     readonly status: number,
@@ -62,11 +61,8 @@ export class Repository {
       .onConflictDoNothing();
     return this.detail(id);
   }
-  async record(
-    id: string,
-    action: "interest" | "questions" | "follow-up" | "complete",
-    value?: z.infer<typeof topics> | z.infer<typeof reason>["reason"],
-  ) {
+  async record(id: string, command: CallCommand) {
+    const { action } = command;
     const duration = await this.db.transaction(async (tx) => {
       const [call] = await tx
         .select()
@@ -81,17 +77,17 @@ export class Repository {
       if (action === "interest")
         await tx
           .insert(interests)
-          .values({ callId: id, topic: value! })
+          .values({ callId: id, topic: command.topic })
           .onConflictDoNothing();
       if (action === "follow-up")
         await tx
           .insert(followups)
-          .values({ callId: id, reason: value! })
+          .values({ callId: id, reason: command.reason })
           .onConflictDoNothing();
       if (action === "questions")
         await tx
           .insert(events)
-          .values({ callId: id, kind: "question." + value })
+          .values({ callId: id, kind: "question." + command.reason })
           .onConflictDoNothing();
       if (action === "complete") {
         await tx
