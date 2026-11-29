@@ -19,6 +19,8 @@ Run from the repository root. Commands that create resources below are an operat
    aws ec2 describe-availability-zones --query 'AvailabilityZones[].[ZoneId,ZoneName,State]'
    ```
 
+   For the first synthetic classification test, the recommended candidate is `BEDROCK_MODEL_ID=us.amazon.nova-micro-v1:0`. On 2026-11-29 the staging discovery calls in `us-east-1` listed an active profile and a streaming-capable text model. The profile listed destinations in `us-east-1`, `us-east-2`, and `us-west-2`. Recheck the profile and its destinations before authorizing inference. Model invocation, cost per call, and classifier accuracy still need a synthetic test. Selecting this profile is an explicit operator decision.
+
 4. **AUTOMATABLE TECHNICAL STEP** — Set `STATE_BUCKET` to a globally unique account-specific name. Bootstrap creates the versioned encrypted state bucket and GitHub OIDC provider. If the provider already exists, import it first using its IAM ARN. For a new delegated DNS zone add `-var=new_dns_zone=<subdomain-you-control>` to bootstrap operations. Delegate the returned name servers at your DNS registrar/parent zone. Otherwise use your existing public Route 53 hosted-zone ID.
 
    ```sh
