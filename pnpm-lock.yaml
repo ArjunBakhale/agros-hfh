@@ -8,9 +8,18 @@ importers:
 
   .:
     devDependencies:
+      '@agros/contracts':
+        specifier: workspace:^
+        version: link:packages/contracts
+      '@agros/database':
+        specifier: workspace:^
+        version: link:packages/database
       '@types/node':
         specifier: ^24
         version: 24.19.4
+      drizzle-orm:
+        specifier: ^0.45
+        version: 0.45.4(postgres@3.4.9)
       eslint:
         specifier: ^9
         version: 9.39.5

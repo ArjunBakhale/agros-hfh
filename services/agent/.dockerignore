@@ -1,0 +1,6 @@
+*
+!*.py
+!pyproject.toml
+!uv.lock
+!prompts
+!prompts/**
