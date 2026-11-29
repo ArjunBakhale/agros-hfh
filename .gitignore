@@ -16,3 +16,5 @@ __pycache__/
 *.tsbuildinfo
 coverage/
 .DS_Store
+infrastructure/terraform/bootstrap/backend_override.tf
+livekit.toml
