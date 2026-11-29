@@ -4,8 +4,18 @@ from pydantic import Field, HttpUrl, SecretStr, model_validator
 from pydantic_settings import BaseSettings
 
 
-class Settings(BaseSettings):
+class Startup(BaseSettings):
     environment: Literal["local", "test", "staging", "production"]
+    agent_mode: Literal["active", "bootstrap"] = "active"
+
+    @model_validator(mode="after")
+    def restrict_bootstrap(self) -> "Startup":
+        if self.agent_mode == "bootstrap" and self.environment != "staging":
+            raise ValueError("Bootstrap mode is available only in staging")
+        return self
+
+
+class Settings(Startup):
     bedrock_model_id: str = Field(min_length=1)
     aws_region: str = "us-east-1"
     api_internal_base_url: HttpUrl

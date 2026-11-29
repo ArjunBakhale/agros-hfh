@@ -28,6 +28,32 @@ def test_configuration():
         Settings.model_validate({**config().model_dump(), "environment": "production"})
 
 
+async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
+    from unittest.mock import AsyncMock, Mock
+
+    from livekit.agents import AgentServer, JobRequest
+
+    from agent import entrypoint, register
+    from settings import Startup
+
+    server = Mock(spec=AgentServer)
+    register(server, Startup(environment="staging", agent_mode="bootstrap"))
+    (handler,) = server.rtc_session.call_args.args
+    options = server.rtc_session.call_args.kwargs
+    assert options["agent_name"] == "agros-bootstrap"
+    request = AsyncMock(spec=JobRequest)
+    await options["on_request"](request)
+    request.reject.assert_awaited_once_with()
+    request.accept.assert_not_awaited()
+    with pytest.raises(RuntimeError, match="cannot start"):
+        await handler(Mock())
+
+    with pytest.raises(ValidationError):
+        Startup(environment="production", agent_mode="bootstrap")
+    register(server, Startup(environment="staging"))
+    server.rtc_session.assert_called_with(entrypoint, agent_name="agros-education")
+
+
 @pytest.mark.parametrize(
     "intent",
     [
@@ -93,13 +119,25 @@ async def test_real_api():
     call_id = uuid4()
     api = Tools(cfg, call_id)
 
-    async def classify(_: str) -> str:
-        return "program"
+    async def classify(text: str) -> str:
+        return {
+            "synthetic program question": "program",
+            "synthetic clinical question": "clinical",
+            "synthetic goodbye": "end",
+        }[text]
 
     try:
         await api.start()
-        assert "demonstration" in (await respond("synthetic", classify, api))[0]
+        assert (
+            "demonstration"
+            in (await respond("synthetic program question", classify, api))[0]
+        )
         await api.record_patient_interest()
+        message, finished = await respond("synthetic clinical question", classify, api)
+        assert "human follow-up" in message and not finished
+        message, finished = await respond("synthetic goodbye", classify, api)
+        assert "Goodbye" in message and finished
+        await api.complete()
         await api.complete()
         async with httpx.AsyncClient() as web:
             async with asyncio.timeout(40):

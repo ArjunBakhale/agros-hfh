@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from livekit.agents import (
     AgentServer,
     AgentSession,
     JobContext,
+    JobRequest,
     ModelSettings,
     cli,
     inference,
@@ -18,7 +20,7 @@ from livekit.agents import (
 from livekit.plugins import aws, silero
 
 from dialogue import GREETING, respond
-from settings import Settings
+from settings import Settings, Startup
 from tools_api import Tools
 
 PROMPT = (Path(__file__).parent / "prompts/classifier.txt").read_text()
@@ -68,10 +70,6 @@ class Educator(Agent):
         return answer
 
 
-server = AgentServer()
-
-
-@server.rtc_session(agent_name="agros-education")
 async def entrypoint(ctx: JobContext) -> None:
     c = Settings()  # type: ignore[call-arg]
     tools = Tools(c, uuid4())
@@ -106,9 +104,45 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
 
+async def reject_bootstrap_job(request: JobRequest) -> None:
+    await request.reject()
+
+
+async def inactive_session(ctx: JobContext) -> None:
+    raise RuntimeError("Bootstrap worker cannot start a session")
+
+
+def register(server: AgentServer, startup: Startup) -> None:
+    if startup.agent_mode == "bootstrap":
+        server.rtc_session(
+            inactive_session,
+            agent_name="agros-bootstrap",
+            on_request=reject_bootstrap_job,
+        )
+    else:
+        server.rtc_session(entrypoint, agent_name="agros-education")
+
+
+async def verify_private_api(config: Settings) -> None:
+    tools = Tools(config, uuid4())
+    try:
+        await tools.get_education_content("equipment-demo")
+    finally:
+        await tools.client.aclose()
+
+
 if __name__ == "__main__":
     # SDK diagnostics can contain utterances, SIP identities and provider errors.
     logging.disable(logging.CRITICAL)
-    if len(sys.argv) > 1 and sys.argv[1] in {"start", "dev", "console"}:
-        Settings()  # type: ignore[call-arg]
+    server = AgentServer()
+    if sys.argv[1:2] == ["download-files"]:
+        server.rtc_session(entrypoint, agent_name="agros-education")
+    else:
+        startup = Startup()  # type: ignore[call-arg]
+        if startup.agent_mode == "active":
+            config = Settings()  # type: ignore[call-arg]
+            if sys.argv[1:2] == ["start"] and startup.environment == "staging":
+                # Only register for staging calls once TLS, token and seeded content work.
+                asyncio.run(verify_private_api(config))
+        register(server, startup)
     cli.run_app(server)
