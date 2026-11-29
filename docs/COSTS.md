@@ -2,7 +2,21 @@
 
 **Current project budget is $30 total per month.** Use the local synthetic demo for development. `make dev` and `make smoke` use local containers and mocked voice providers, giving this path $0 in incremental AWS, LiveKit and Twilio charges. Keep hosted staging and its release workflow disabled under this budget.
 
-For an occasional synthetic voice demo, the developer can run the agent on their computer during the demo, alongside the API and PostgreSQL. The agent connects outbound to a LiveKit Build project in dev mode. Keep the API on loopback. The computer must stay awake for the session. Start with a browser or microphone. A US local Twilio number adds $1.15/month plus carrier charges if telephone testing is needed. As an example, 30 inbound US local minutes add about $0.10 in Twilio usage. Budget separately for LiveKit usage beyond included allowances where available, Bedrock tokens, taxes and fees. This is a development option with synthetic inputs only. [Local setup](LOCAL_DEVELOPMENT.md) · [LiveKit Agents](https://github.com/livekit/agents) · [LiveKit pricing](https://livekit.com/pricing.md) · [Twilio pricing](https://www.twilio.com/en-us/sip-trunking/pricing/us)
+## Monthly demo estimate
+
+Assume six scheduled five-minute calls with consenting testers, three inbound and three outbound to ordinary contiguous-US local numbers. The agent, API and database run on the developer's computer while it is awake. The agent connects outbound to LiveKit Build and the API stays on loopback. Local tests with mocked voice providers cost $0 in vendor usage. [Local setup](LOCAL_DEVELOPMENT.md)
+
+| Item | Monthly assumption | Estimated USD |
+|---|---|---:|
+| Twilio number | One US local number | $1.15 |
+| Twilio calls | 15 inbound minutes × $0.0034 plus 15 outbound Zone 1 minutes × $0.0100 | $0.20 |
+| LiveKit SIP | 30 minutes of the Build plan's 1,000 included third-party SIP minutes | $0 |
+| Deepgram and Cartesia through LiveKit | 30 STT minutes × $0.0077 plus 18,000 TTS characters × $50 per million | $1.13 of the $2.50 included inference credit |
+| Bedrock Nova Micro | 100,000 input and 10,000 output tokens on demand at the published example US rates | About half a cent |
+
+**Expected provider usage bill is about $1.36 before taxes and fees** with the included LiveKit allowances available. Allow **$5/month** for this schedule. The owner's overall monthly ceiling is **$30**, and provider alerts do not enforce it across vendors. Check remaining credits, destination rates and any prepaid opening balance before buying a number. A required top-up can make the first cash payment higher than the usage estimate. If available credit runs out, pause testing. This estimate covers scheduled synthetic demos and excludes patient traffic and 24/7 availability. [Twilio US rates](https://www.twilio.com/en-us/sip-trunking/pricing/us) · [LiveKit Build allowances and model rates](https://livekit.com/pricing.md) · [AWS Nova Micro token pricing](https://aws.amazon.com/blogs/machine-learning/cost-efficient-custom-text-to-sql-using-amazon-nova-micro-and-amazon-bedrock-on-demand-inference/)
+
+## Future hosted staging
 
 Staging provisions a single NAT gateway, small single-AZ RDS PostgreSQL instance and one task per running service. The NAT gateway, public IPv4, ALB, NLB, WAF, RDS, Fargate, PrivateLink, provisioned agent capacity and telephone number can generate charges even without a completed call. NAT in one AZ reduces fixed costs but adds a failure dependency and may incur inter-AZ traffic.
 
