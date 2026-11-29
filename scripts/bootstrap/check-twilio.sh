@@ -9,5 +9,6 @@ if [[ -n "${TWILIO_PROFILE:-}" ]]; then
     '[.[] | select(.id==$p and .accountSid==$sid)] | length==1' >/dev/null || { echo 'Twilio profile/account mismatch' >&2; exit 1; }
   profile_args=(--profile "$TWILIO_PROFILE")
 fi
-twilio api:core:accounts:fetch ${profile_args[@]+"${profile_args[@]}"} --sid "$TWILIO_ACCOUNT_SID" --properties sid --output json >/dev/null
+# Standard project keys can inventory numbers without account-administration access.
+twilio api:core:incoming-phone-numbers:list ${profile_args[@]+"${profile_args[@]}"} --account-sid "$TWILIO_ACCOUNT_SID" --limit 1 -o json >/dev/null
 echo "Authenticated to Twilio account: $TWILIO_ACCOUNT_SID"

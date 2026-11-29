@@ -31,4 +31,4 @@ if [[ -z "${TWILIO_PROFILE:-}" || -z "${TWILIO_ACCOUNT_SID:-}" ]]; then
   exit 2
 fi
 bash scripts/bootstrap/check-twilio.sh
-twilio api:trunking:v1:trunks:list --profile "$TWILIO_PROFILE" --limit 1000 -o json | jq '"Twilio trunks (up to 1000): \(length)"'
+twilio api:trunking:v1:trunks:list --profile "$TWILIO_PROFILE" --limit 1000 -o json | jq -sr '"Twilio trunks (up to 1000): \(add // [] | length)"'

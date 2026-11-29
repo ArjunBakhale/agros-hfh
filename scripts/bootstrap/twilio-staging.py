@@ -35,6 +35,13 @@ def main():
         )
         if result.returncode:
             sys.exit(f"{command} failed. Inspect provider state before retrying.")
+        # CLI 7 prints empty inventories to stderr and returns no JSON on stdout.
+        if (
+            command.endswith(":list")
+            and not result.stdout.strip()
+            and "No results" in result.stderr
+        ):
+            return []
         return json.loads(result.stdout)
 
     def one(response):
