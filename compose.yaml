@@ -1,0 +1,61 @@
+x-db-env: &db-env
+  ENVIRONMENT: local
+  DATABASE_URL: postgresql://agros:${POSTGRES_PASSWORD:?run make install}@db:5432/agros
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agros
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: agros
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U agros"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  sqs:
+    image: softwaremill/elasticmq-native:1.6.16
+    volumes: ["./scripts/elasticmq.conf:/opt/elasticmq.conf:ro"]
+  migrate:
+    build: {context: ., target: api}
+    environment: *db-env
+    depends_on: {db: {condition: service_healthy}}
+    command: ["sh","-ec","pnpm exec tsx packages/database/src/migrate.ts && pnpm exec tsx packages/database/src/seed.ts"]
+  api:
+    build: {context: ., target: api}
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    environment:
+      <<: *db-env
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN}
+      WEB_READ_TOKEN: ${WEB_READ_TOKEN}
+      ORGANIZATION_ID: ${ORGANIZATION_ID}
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  worker:
+    build: {context: ., target: worker}
+    depends_on: {migrate: {condition: service_completed_successfully}, sqs: {condition: service_started}}
+    environment:
+      <<: *db-env
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      QUEUE_URL: http://sqs:9324/000000000000/calls
+      SQS_ENDPOINT: http://sqs:9324
+  web:
+    build: {context: ., target: web}
+    environment:
+      API_INTERNAL_BASE_URL: http://api:8080
+      WEB_READ_TOKEN: ${WEB_READ_TOKEN}
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+volumes: {pgdata: {}}
