@@ -1,45 +1,32 @@
-# Secure Twilio ↔ LiveKit SIP bootstrap
+# Configure secure staging telephony
 
-These actions change the selected provider project and can incur charges. Use a synthetic staging project with an operator-owned test destination. Confirm signatures, account scope, geography, consent and spend authorization in [cloud setup](../../docs/CLOUD_SETUP.md) first. All shell examples assume Bash, jq, Twilio CLI and LiveKit CLI 2.20.1. Never enable shell tracing.
+Use an isolated Twilio account or subaccount and the approved LiveKit staging project. Complete the [cloud setup](../../docs/CLOUD_SETUP.md) through the active agent's synthetic room test first. Use Twilio CLI 7.3.0 and LiveKit CLI 2.20.1. Run from the repository root, serially. The three scripts below inspect remote state on every invocation. Add `--apply` only for the approved change. After a failed command, rerun its preview to distinguish a completed operation from one that needs retrying.
 
-1. **MANUAL LEGAL/ACCOUNT STEP** — Manually assign the staging number and confirm both vendor accounts. Set `TEST_DID` to that number in E.164 format and `NUMBER_SID` to its Twilio SID. Set `LIVEKIT_SIP_HOST` to the SIP endpoint from the selected LiveKit project, `TRUNK_DOMAIN` to a unique Twilio termination hostname ending in .pstn.twilio.com, and `LIVEKIT_PROJECT` to the staging alias.
-2. **AUTOMATABLE TECHNICAL STEP** — List existing trunks and bindings before creating anything. Reuse matching resources on subsequent runs. Create the Elastic SIP trunk and add the LiveKit origination URI. Capture the returned trunk SID as `TRUNK_SID`. In Twilio trunk General settings confirm **Secure Trunking enabled** and **Call Recording → Do Not Record** before binding a number.
-
-   ```sh
-   twilio api trunking v1 trunks list
-   twilio api trunking v1 trunks create --friendly-name agros-staging --domain-name "$TRUNK_DOMAIN" --secure
-   twilio api trunking v1 trunks origination-urls create --trunk-sid "$TRUNK_SID" --friendly-name livekit-staging --sip-url "sip:$LIVEKIT_SIP_HOST;transport=tls" --weight 1 --priority 1 --enabled
-   twilio api trunking v1 trunks phone-numbers create --trunk-sid "$TRUNK_SID" --phone-number-sid "$NUMBER_SID"
-   ```
-
-3. **AUTOMATABLE TECHNICAL STEP** — Create a number-scoped inbound trunk. Set `TWILIO_CIDRS_JSON` to a reviewed JSON array of current Twilio signaling ranges for the enabled edge(s), and `LAB_CALLER` to the consenting test endpoint. Check both are populated. Keep allowed addresses and allowed calling numbers restricted. No caller identifiers belong in committed JSON or room metadata.
+1. **Manual account step.** Sign in with MFA, set the destination country restrictions, confirm contractual eligibility and manually select or purchase the dedicated voice number. Agree to one inbound and one outbound test using a consenting staff endpoint. Use Twilio's current signaling CIDRs for the selected edges. Obtain the SIP hostname from the selected LiveKit project. Keep test numbers, SIDs and credentials outside Git and logs. [Twilio SIP IP addresses](https://www.twilio.com/docs/sip-trunking/ip-addresses)
+2. **Operator input.** Set `TWILIO_PROFILE`, `TWILIO_ACCOUNT_SID`, `NUMBER_SID`, `TEST_DID`, `LAB_CALLER`, `LIVEKIT_PROJECT`, `LIVEKIT_PROJECT_ID`, `LIVEKIT_SIP_HOST`, `TRUNK_DOMAIN` and `TWILIO_CIDRS_JSON` in the operator terminal. The SIP host has no scheme or path. The termination domain is a unique name ending in `.pstn.twilio.com`. Both phone numbers use E.164 format. Configure the local Twilio profile using `twilio profiles:create` if needed.
+3. **Automated staging step.** Create or reuse one matching secure Elastic SIP trunk. The script checks the profile/account pair, enables TLS/SRTP for a new trunk, requires recording mode `do-not-record` and verifies the sole origination URL points to this LiveKit SIP host using TLS.
 
    ```sh
-   : "${TEST_DID:?}" "${LAB_CALLER:?}" "${TWILIO_CIDRS_JSON:?}"
-   jq -en --argjson ips "$TWILIO_CIDRS_JSON" '$ips|length>0' >/dev/null
-   jq -n --arg did "$TEST_DID" --arg caller "$LAB_CALLER" --argjson ips "$TWILIO_CIDRS_JSON" '{trunk:{name:"agros-staging-in",numbers:[$did],allowed_numbers:[$caller],allowed_addresses:$ips,media_encryption:"SIP_MEDIA_ENCRYPT_REQUIRE"}}' | lk --project "$LIVEKIT_PROJECT" sip inbound create -
+   python3 scripts/bootstrap/twilio-staging.py trunk
+   python3 scripts/bootstrap/twilio-staging.py trunk --apply
    ```
 
-4. **AUTOMATABLE TECHNICAL STEP** — Set `INBOUND_ID` to the returned ST_ identifier. Create a rule bound only to that trunk. Randomized **callee** rooms use the lab's called number and a random suffix, avoiding the default individual-room behavior that includes the caller's number. A static room could connect unrelated callers together.
+4. **Credential setup.** In the selected Twilio trunk → Termination → Authentication, create or reuse a dedicated Credential List. Store a generated SIP username and password in the approved operator secret store, add the credential and attach the list. Set `CREDENTIAL_LIST_SID` and `SIP_USER`. Keep the account Auth Token separate. Confirm Voice Geo Permissions allows only the test country. [Twilio Elastic SIP Trunking](https://www.twilio.com/docs/sip-trunking)
+5. **Automated staging step.** Reconcile the number- and caller-restricted LiveKit inbound trunk, TLS outbound trunk and dispatch rule bound to the inbound trunk. Outbound creation reads the password from a hidden prompt and sends it over stdin. Existing settings must match. A changed write-only SIP password requires intentional rotation on both vendors. Verify both trunk IDs, the dispatch agent name, recording setting and call destination before binding the number.
 
    ```sh
-   jq -n --arg trunk "$INBOUND_ID" '{dispatch_rule:{name:"agros-staging-education",trunk_ids:[$trunk],hide_phone_number:true,rule:{dispatch_rule_callee:{room_prefix:"demo-",randomize:true}},room_config:{agents:[{agent_name:"agros-education"}]}}}' | lk --project "$LIVEKIT_PROJECT" sip dispatch create -
+   python3 scripts/bootstrap/sip-staging.py
+   python3 scripts/bootstrap/sip-staging.py --apply
+   python3 scripts/bootstrap/twilio-staging.py bind
+   python3 scripts/bootstrap/twilio-staging.py bind --apply
    ```
 
-5. **AUTOMATABLE TECHNICAL STEP** — In the Twilio staging trunk's Termination settings attach a dedicated Credential List under Authentication. Add a random SIP username and password using a secret manager, separate from the Twilio Auth Token. Limit permitted destinations in Voice Geo Permissions. Set `SIP_USER` locally and read the password without command-line arguments. This example passes a credential as input to jq through stdin; it is not saved in a JSON file.
+   A number attached to another trunk or a custom voice application requires separate review. The scripts report routing conflicts and preserve the existing resources. Do not resolve a conflict by clearing the number's routing automatically. [LiveKit Twilio setup](https://docs.livekit.io/telephony/start/providers/twilio/)
 
-   ```sh
-   read -rsp 'Staging SIP password: ' sip_password
-   printf '%s' "$sip_password" | jq -Rs --arg did "$TEST_DID" --arg host "$TRUNK_DOMAIN" --arg user "$SIP_USER" '{trunk:{name:"agros-staging-out",address:$host,numbers:[$did],auth_username:$user,auth_password:.,transport:"SIP_TRANSPORT_TLS",media_encryption:"SIP_MEDIA_ENCRYPT_REQUIRE"}}' | lk --project "$LIVEKIT_PROJECT" sip outbound create -
-   unset sip_password
-   ```
-
-6. **MANUAL LEGAL/ACCOUNT STEP** — For inbound testing, call the staging DID from the approved lab endpoint. Ask about the demonstration, request follow-up and say goodbye. Check the synthetic detail page. Confirm the room closed and the project has no retained audio/transcript. For an explicitly approved paid outbound test, set `OUTBOUND_ID` to the ST_ identifier just created. Run once and confirm the consenting endpoint answers.
+6. **Approved staff test.** From the consented endpoint, call the staging number, ask a synthetic education question, request follow-up and say goodbye. Open the call detail page and verify worker completion. For the single outbound test, use the verified outbound trunk ID. Keep CLI output private. A timeout can occur after dialing starts. Inspect carrier and room status before considering a retry.
 
    ```sh
    lk --project "$LIVEKIT_PROJECT" sip participant create --trunk "$OUTBOUND_ID" --from "$TEST_DID" --to "$LAB_CALLER" --identity synthetic-caller --room "demo-$(uuidgen)" --agent-name agros-education --wait
    ```
 
-   Inspect metadata in each vendor console privately. A disabled audio recording setting does not remove carrier call-detail records. Record only pass/fail, opaque correlation IDs and operator approval in the pilot evidence.
-
-Vendor references: [Twilio Elastic SIP Trunking](https://www.twilio.com/docs/sip-trunking), [Twilio IP addresses](https://www.twilio.com/docs/sip-trunking/ip-addresses), [LiveKit Twilio setup](https://docs.livekit.io/telephony/start/providers/twilio/), [secure trunking](https://docs.livekit.io/telephony/features/secure-trunking/), [dispatch Rules](https://docs.livekit.io/telephony/accepting-calls/dispatch-rule/).
+Record only pass/fail and opaque call IDs. Check session closure, synthetic event processing, absence of recording and transcript storage, and redacted application logs. Twilio may retain carrier call-detail metadata even when recording is disabled.

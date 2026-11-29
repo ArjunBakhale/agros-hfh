@@ -28,3 +28,7 @@ terraform-validate: terraform-fmt
 	terraform -chdir=infrastructure/terraform/environments/staging test
 plan-staging:
 	terraform -chdir=infrastructure/terraform/environments/staging plan -input=false
+
+.PHONY: staging-preflight
+staging-preflight:
+	bash scripts/bootstrap/staging-preflight.sh

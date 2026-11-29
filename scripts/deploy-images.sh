@@ -8,9 +8,14 @@ registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
 aws ecr get-login-password | docker login -u AWS --password-stdin "$registry" >/dev/null
 for app in api web worker; do
  repo="agros-$ENVIRONMENT/$app"
- if ! aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$RELEASE_SHA" >/dev/null 2>&1; then
+ if lookup=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$RELEASE_SHA" --query 'imageDetails[0].imageDigest' --output text 2>&1); then
+   [[ "$lookup" =~ ^sha256:[0-9a-f]{64}$ ]]
+ elif [[ "$lookup" == *'(ImageNotFoundException)'* ]]; then
    docker build --platform linux/amd64 --target "$app" -t "$registry/$repo:$RELEASE_SHA" .
    docker push "$registry/$repo:$RELEASE_SHA"
+ else
+   echo "Image lookup failed for $repo. Check AWS access and bootstrap state." >&2
+   exit 1
  fi
  aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$RELEASE_SHA" --query 'imageDetails[0].imageDigest' --output text
 done

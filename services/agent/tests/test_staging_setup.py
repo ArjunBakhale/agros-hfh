@@ -79,3 +79,66 @@ def test_sip_rerun_never_changes_existing_route(monkeypatch, drift):
             runpy.run_path(str(SCRIPTS / "sip-staging.py"), run_name="__main__")
     else:
         runpy.run_path(str(SCRIPTS / "sip-staging.py"), run_name="__main__")
+
+
+@pytest.mark.parametrize("already_bound,custom_url", [(True, False), (False, True)])
+def test_twilio_binding_preserves_existing_routing(
+    monkeypatch, already_bound, custom_url
+):
+    env = {
+        "TWILIO_PROFILE": "lab",
+        "TWILIO_ACCOUNT_SID": "AC_fixture",
+        "TRUNK_DOMAIN": "fixture.pstn.twilio.com",
+        "LIVEKIT_SIP_HOST": "fixture.sip.livekit.cloud",
+        "TEST_DID": "+12025550100",
+        "NUMBER_SID": "PN_test",
+        "CREDENTIAL_LIST_SID": "CL_test",
+    }
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    responses = {
+        "trunks:list": [
+            {
+                "accountSid": "AC_fixture",
+                "friendlyName": "agros-staging",
+                "secure": True,
+                "sid": "TK_test",
+                "domainName": env["TRUNK_DOMAIN"],
+            }
+        ],
+        "recording:fetch": {"mode": "do-not-record"},
+        "origination-urls:list": [
+            {
+                "enabled": True,
+                "priority": 1,
+                "weight": 1,
+                "sipUrl": "sip:fixture.sip.livekit.cloud;transport=tls",
+            }
+        ],
+        "incoming-phone-numbers:fetch": {
+            "accountSid": "AC_fixture",
+            "phoneNumber": env["TEST_DID"],
+            "sid": "PN_test",
+            "trunkSid": "TK_test" if already_bound else None,
+            "voiceUrl": "https://existing.example.test/app" if custom_url else None,
+        },
+        "credential-lists:list": [{"sid": "CL_test"}],
+        "ip-access-control-lists:list": [],
+        "phone-numbers:list": [{"sid": "PN_test"}] if already_bound else [],
+    }
+
+    def read_only(cmd, **kwargs):
+        if cmd[0] == "bash":
+            assert cmd[1].endswith("check-twilio.sh")
+            return subprocess.CompletedProcess(cmd, 0)
+        assert cmd[0] == "twilio" and cmd[1].endswith((":list", ":fetch"))
+        resource = ":".join(cmd[1].split(":")[-2:])
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(responses[resource]))
+
+    monkeypatch.setattr(subprocess, "run", read_only)
+    monkeypatch.setattr(sys, "argv", ["twilio-staging.py", "bind", "--apply"])
+    if custom_url:
+        with pytest.raises(SystemExit, match="Existing number routing"):
+            runpy.run_path(str(SCRIPTS / "twilio-staging.py"), run_name="__main__")
+    else:
+        runpy.run_path(str(SCRIPTS / "twilio-staging.py"), run_name="__main__")

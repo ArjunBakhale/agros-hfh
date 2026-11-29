@@ -1,6 +1,6 @@
 # From empty accounts to staging
 
-Run from the repository root. Commands that create resources below are an operator-run, billable procedure. Keep synthetic data in staging throughout. The defaults pair AWS us-east-1 with LiveKit us-east.
+Start with the [staging cost and decision package](COSTS.md#staging-decision). Run from the repository root. Commands that create resources below are an operator-run, billable procedure. Keep synthetic data in staging throughout. The defaults pair AWS us-east-1 with LiveKit us-east.
 
 ## AWS
 
@@ -56,17 +56,28 @@ Run from the repository root. Commands that create resources below are an operat
 
 1. **MANUAL LEGAL/ACCOUNT STEP** — Create a Cloud organization and separate staging project. Obtain vendor confirmation on HIPAA/BAA scope for managed agents, SIP, Inference, Deepgram and Cartesia subprocessors, regions, operational logs and Private Links availability. Execute agreements before considering PHI and confirm billing before creating an agent or link.
 2. **AUTOMATABLE TECHNICAL STEP** — Install the checked CLI (`lk` 2.20.1; `brew install livekit-cli` installs the current version). Run `lk cloud auth`, choose staging, and set `LIVEKIT_PROJECT` to its local alias. Run `scripts/bootstrap/check-livekit.sh`. In project settings turn **Agent observability off**. Verify inference is available for the configured region and the model IDs in .env.example. The Python agent constructs `inference.STT` and `inference.TTS` using LiveKit project credentials. The classifier uses AWS credentials.
-3. **AUTOMATABLE TECHNICAL STEP** — From an authorized workspace create the private link. The name returned by Terraform is the endpoint *service* name. The pending AWS endpoint ID is a different identifier.
+3. **AUTOMATABLE TECHNICAL STEP** — After staging spend approval, deploy the existing worker in bootstrap mode. This mode rejects dispatch before any room, tool or model access and requires only LiveKit-managed credentials. Use the entity IDs from the approved rollout. The preflight prints counts and omits credentials. Its exit code 2 means Twilio is still unconfigured when it reports that message. The staging scripts validate the local alias against the immutable LiveKit project ID. Use one operator at a time for initial provisioning.
 
    ```sh
-   lk --project "$LIVEKIT_PROJECT" agent private-link create --name agros-api --region us-east --port 443 --endpoint "$(terraform -chdir="$tf" output -raw endpoint_service_name)"
+   export AWS_PROFILE=agros-staging AWS_REGION=us-east-1 LIVEKIT_REGION=us-east
+   # Export EXPECTED_AWS_ACCOUNT_ID, LIVEKIT_PROJECT, LIVEKIT_PROJECT_ID, TWILIO_PROFILE and TWILIO_ACCOUNT_SID.
+   make staging-preflight
+   python3 scripts/bootstrap/livekit-staging.py worker
+   python3 scripts/bootstrap/livekit-staging.py worker --apply
+   # Export LIVEKIT_AGENT_ID from the returned deployment. Reuse it after interruptions.
+   lk --project "$LIVEKIT_PROJECT" agent status --id "$LIVEKIT_AGENT_ID"
+   python3 scripts/bootstrap/livekit-staging.py link
+   python3 scripts/bootstrap/livekit-staging.py link --apply
    lk --project "$LIVEKIT_PROJECT" agent private-link list --json
-   aws ec2 describe-vpc-endpoint-connections --filters "Name=service-id,Values=$SERVICE_ID" --query 'VpcEndpointConnections[].[VpcEndpointId,VpcEndpointOwner,VpcEndpointState]'
+   tf=infrastructure/terraform/environments/staging
+   service=$(terraform -chdir="$tf" output -raw endpoint_service_name)
+   SERVICE_ID=${service##*.}
+   aws ec2 describe-vpc-endpoint-connections --filters "Name=service-id,Values=$SERVICE_ID" --query 'VpcEndpointConnections[].[VpcEndpointId,VpcEndpointOwner,VpcEndpointState,CreationTimestamp]'
    ```
 
    **MANUAL LEGAL/ACCOUNT STEP** — Match the endpoint to this specific pending LiveKit request, selected service, region, creation time, and owner account `266092630715`. Obtain the service ID from the service name's final component. Stop if the request is ambiguous. Explicitly approve the matched endpoint with `aws ec2 accept-vpc-endpoint-connections --service-id "$SERVICE_ID" --vpc-endpoint-ids "$EXPECTED_ENDPOINT_ID"`. Wait for a healthy link and copy its generated hostname. AWS allowlists only `arn:aws:iam::266092630715:root`. [LiveKit PrivateLink setup](https://docs.livekit.io/deploy/agents/private-links/aws/)
 
-4. **AUTOMATABLE TECHNICAL STEP** — Prepare an ephemeral mode-0600 secrets file **outside the checkout** with `ENVIRONMENT=staging`, `AWS_REGION`, `BEDROCK_MODEL_ID`, `API_INTERNAL_BASE_URL=https://<generated-link-host>`, `API_TLS_SERVER_NAME=<api_domain>`, and the AWS Secrets Manager api-token as `API_SERVICE_TOKEN`. Set voice/model overrides as needed. The link hostname supplies routing and the API domain supplies the verified TLS server name. Certificate verification stays enabled.
+4. **AUTOMATABLE TECHNICAL STEP** — Prepare an ephemeral mode-0600 secrets file **outside the checkout** with `ENVIRONMENT=staging`, `AGENT_MODE=active`, `AWS_REGION`, `BEDROCK_MODEL_ID`, `API_INTERNAL_BASE_URL=https://<generated-link-host>`, `API_TLS_SERVER_NAME=<api_domain>`, and the AWS Secrets Manager api-token as `API_SERVICE_TOKEN`. Set voice/model overrides as needed. The link hostname supplies routing and the API domain supplies the verified TLS server name. Certificate verification stays enabled.
 5. **MANUAL LEGAL/ACCOUNT STEP** — Authorize issuance of a single key for `agros-staging-agent-bootstrap` if no supported workload identity is available. Use an approved secrets workstation. Populate `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` only in the upload to LiveKit agent secrets. Keep no long-lived file. That IAM user only assumes `agros-staging-bedrock`. Create a separate file named `aws-config` outside the checkout and add `AWS_CONFIG_FILE=/etc/secrets/aws-config` to the upload. Its content is:
 
    ```ini
@@ -76,13 +87,14 @@ Run from the repository root. Commands that create resources below are an operat
    region = us-east-1
    ```
 
-6. **AUTOMATABLE TECHNICAL STEP** — Register the staging agent after secrets, link and API are ready. Keep generated livekit.toml local to the environment. Use a distinct project and agent ID for production. Managed deployments inject LiveKit project credentials. Verify the session starts, uses the selected model, and reaches the internal API through the link with a synthetic test. Remove the temporary secrets file. Rotation uses `lk agent update-secrets`.
+6. **AUTOMATABLE TECHNICAL STEP** — Activate the same agent after confirming link health. Set `AWS_CONFIG_MOUNT` to the absolute path of the file named `aws-config`. Updating secrets restarts the agent. The active staging process verifies the TLS certificate, API token and seeded education topic before registering for calls. Wait for a healthy deployment, then test one synthetic LiveKit room before binding telephony. Keep the staging and production projects and agent IDs distinct.
 
    ```sh
-   cd services/agent
-   lk --project "$LIVEKIT_PROJECT" agent create --region us-east --secrets-file "$AGENT_SECRETS_FILE" --secret-mount "$AWS_CONFIG_MOUNT" .
-   lk --project "$LIVEKIT_PROJECT" agent list
+   lk --project "$LIVEKIT_PROJECT" agent update-secrets --id "$LIVEKIT_AGENT_ID" --secrets-file "$AGENT_SECRETS_FILE" --secret-mount "$AWS_CONFIG_MOUNT" services/agent
+   lk --project "$LIVEKIT_PROJECT" agent status --id "$LIVEKIT_AGENT_ID"
    ```
+
+   Remove temporary secret files after upload. A failed readiness check leaves the agent unavailable for calls. Correct the private endpoint, certificate name, token or database seed, then restart. To suspend new staging jobs while investigating, set `AGENT_MODE=bootstrap` with `lk agent update-secrets` on that same agent. Future code releases use `lk agent deploy`.
 
 ## Twilio
 
