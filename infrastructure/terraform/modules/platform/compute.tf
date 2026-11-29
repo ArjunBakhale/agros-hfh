@@ -16,8 +16,8 @@ locals {
   }
   ports = { api = 8080, web = 3000, worker = 0, migration = 0 }
   health = {
-    api    = "node -e \"fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""
-    web    = "node -e \"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""
+    api    = "NODE_EXTRA_CA_CERTS=/tmp/agros-task-tls/cert.pem node -e \"fetch('https://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""
+    web    = "NODE_EXTRA_CA_CERTS=/tmp/agros-task-tls/cert.pem node -e \"fetch('https://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""
     worker = "node -e \"process.exit(Date.now()-Number(require('fs').readFileSync('/tmp/worker-heartbeat'))<90000?0:1)\""
   }
   assume_task = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
@@ -83,7 +83,7 @@ resource "aws_ecs_task_definition" "app" {
     environment      = [for k, v in merge({ ENVIRONMENT = var.environment, AWS_REGION = var.region }, local.env_map[each.key]) : { name = k, value = v }],
     secrets          = [for k, v in local.secret_map[each.key] : { name = k, valueFrom = aws_secretsmanager_secret.app[v].arn }],
     logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.app[each.key].name, "awslogs-region" = var.region, "awslogs-stream-prefix" = "task" } }
-    }, each.key == "migration" ? { command = ["sh", "-ec", "pnpm exec tsx packages/database/src/migrate.ts && pnpm exec tsx packages/database/src/grants.ts && pnpm exec tsx packages/database/src/seed.ts"] } : {},
+    }, each.key == "web" ? { command = ["node", "apps/web/start.mjs"] } : {}, each.key == "migration" ? { command = ["sh", "-ec", "pnpm exec tsx packages/database/src/migrate.ts && pnpm exec tsx packages/database/src/grants.ts && pnpm exec tsx packages/database/src/seed.ts"] } : {},
     each.key != "migration" ? { healthCheck = { command = ["CMD-SHELL", lookup(local.health, each.key, "exit 1")], interval = 30, timeout = 5, retries = 3, startPeriod = 60 } } : {},
   local.ports[each.key] > 0 ? { portMappings = [{ containerPort = local.ports[each.key], protocol = "tcp" }] } : {})])
 }

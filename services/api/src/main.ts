@@ -1,3 +1,4 @@
+import { targetTls } from "@agros/config/task-tls";
 import { apiConfig } from "@agros/config";
 import { connect } from "@agros/database";
 import { Repository } from "./repository.ts";
@@ -8,6 +9,7 @@ const app = server(
   new Repository(db, c.ORGANIZATION_ID),
   c.API_SERVICE_TOKEN,
   c.WEB_READ_TOKEN,
+  ["staging", "production"].includes(c.ENVIRONMENT) ? targetTls() : undefined,
 );
 process.once("SIGTERM", async () => {
   await app.close();

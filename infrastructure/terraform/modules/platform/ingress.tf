@@ -30,9 +30,9 @@ resource "aws_lb_target_group" "web" {
   vpc_id      = aws_vpc.main.id
   target_type = "ip"
   port        = 3000
-  protocol    = "HTTP"
+  protocol    = "HTTPS"
   health_check {
-    protocol = "HTTP"
+    protocol = "HTTPS"
     path     = "/"
   }
 }
@@ -61,9 +61,9 @@ resource "aws_lb_target_group" "api" {
   vpc_id      = aws_vpc.main.id
   target_type = "ip"
   port        = 8080
-  protocol    = "TCP"
+  protocol    = "TLS"
   health_check {
-    protocol = "HTTP"
+    protocol = "HTTPS"
     path     = "/health/ready"
   }
 }

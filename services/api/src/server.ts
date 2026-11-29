@@ -13,9 +13,11 @@ export function server(
   repo: Repository,
   writeToken: string,
   readToken: string,
+  tls?: { key: Buffer; cert: Buffer },
 ) {
   const app = Fastify({
     logger: false,
+    ...(tls ? { https: tls } : {}),
     genReqId: () => randomUUID(),
     bodyLimit: 4096,
   });
