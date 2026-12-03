@@ -1,0 +1,14 @@
+{
+  "name": "@agros/worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3",
+    "tsx": "^4",
+    "drizzle-orm": "^0.45",
+    "@agros/logging": "workspace:*",
+    "@agros/config": "workspace:*",
+    "@agros/contracts": "workspace:*",
+    "@agros/database": "workspace:*"
+  }
+}

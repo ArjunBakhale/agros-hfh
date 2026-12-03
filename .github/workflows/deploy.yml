@@ -1,0 +1,49 @@
+name: Release platform
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Release environment for the selected main commit
+        required: true
+        type: choice
+        options: [staging, production]
+permissions: {contents: read}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.STAGING_DEPLOY_ENABLED == 'true')
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    concurrency: release-${{ inputs.environment || 'staging' }}
+    permissions: {contents: read, id-token: write}
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'staging' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      RELEASE_SHA: ${{ github.sha }}
+      MIGRATION_NETWORK_JSON: ${{ vars.MIGRATION_NETWORK_JSON }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: bash scripts/deploy-images.sh && bash scripts/deploy-ecs.sh
+      - name: Deploy the registered LiveKit agent
+        working-directory: services/agent
+        env:
+          LIVEKIT_URL: ${{ vars.LIVEKIT_URL }}
+          LIVEKIT_AGENT_ID: ${{ vars.LIVEKIT_AGENT_ID }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+        run: |
+          set -eu
+          : "${LIVEKIT_AGENT_ID:?}" "${LIVEKIT_URL:?}" "${LIVEKIT_API_KEY:?}" "${LIVEKIT_API_SECRET:?}"
+          archive=lk_2.20.1_linux_amd64.tar.gz
+          url=https://github.com/livekit/livekit-cli/releases/download/v2.20.1
+          curl -fsSL "$url/$archive" -o "$RUNNER_TEMP/$archive"
+          (cd "$RUNNER_TEMP" && echo "9447d32fca1f2a1826c290e008c980b4279aaac7ac716bbcac6a5e4c722db182  $archive" | sha256sum -c - && tar xzf "$archive" lk)
+          "$RUNNER_TEMP/lk" agent deploy --id "$LIVEKIT_AGENT_ID" .

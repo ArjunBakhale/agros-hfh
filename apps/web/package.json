@@ -1,0 +1,21 @@
+{
+  "name": "@agros/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4",
+    "@agros/config": "workspace:*"
+  },
+  "scripts": {
+    "build": "next build --webpack",
+    "typecheck": "tsc --noEmit",
+    "start": "node --import ./check-env.mjs node_modules/next/dist/bin/next start"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

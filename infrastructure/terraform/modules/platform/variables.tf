@@ -1,0 +1,14 @@
+variable "environment" { type = string }
+variable "region" { type = string }
+variable "az_ids" { type = list(string) }
+variable "web_domain" { type = string }
+variable "api_domain" { type = string }
+variable "zone_id" { type = string }
+variable "image_digests" { type = map(string) }
+variable "services_enabled" { type = bool }
+variable "multi_az" { type = bool }
+variable "deletion_protection" { type = bool }
+variable "backup_days" { type = number }
+variable "github_oidc_arn" { type = string }
+variable "bedrock_resources" { type = set(string) }
+variable "github_repo" { type = string }

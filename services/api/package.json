@@ -1,0 +1,15 @@
+{
+  "name": "@agros/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fastify": "^5",
+    "zod": "^4",
+    "tsx": "^4",
+    "drizzle-orm": "^0.45",
+    "@agros/logging": "workspace:*",
+    "@agros/config": "workspace:*",
+    "@agros/contracts": "workspace:*",
+    "@agros/database": "workspace:*"
+  }
+}

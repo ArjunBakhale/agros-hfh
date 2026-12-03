@@ -1,0 +1,5 @@
+# lk agent create writes livekit.toml for the selected environment.
+[project]
+subdomain = "replace-with-project-subdomain"
+[agent]
+id = "REPLACE_WITH_AGENT_ID"
