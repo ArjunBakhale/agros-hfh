@@ -1,8 +1,8 @@
 # 001 · livekit cloud over self hosted livekit
 
-Accepted for the synthetic platform bootstrap.
+Accepted for the early pre-EHR platform.
 
-**Context.** The pilot needs managed SIP media, dispatch, interruption handling and regional hosting with a small operating team.
+**Context.** The platform needs managed SIP media, dispatch, interruption handling and regional hosting with a small operating team.
 
 **Decision.** Host the Python agent and rooms on LiveKit Cloud in us-east by default.
 

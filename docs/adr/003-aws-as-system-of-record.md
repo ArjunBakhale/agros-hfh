@@ -1,6 +1,6 @@
 # 003 · aws as system of record
 
-Accepted for the synthetic platform bootstrap.
+Accepted for the early pre-EHR platform.
 
 **Context.** Hospital workflows need an auditable organization-scoped application store and retryable side effects.
 

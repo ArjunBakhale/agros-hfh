@@ -1,8 +1,8 @@
-# Pilot costs
+# Pre-EHR development and testing costs
 
-**Current project budget is $30 total per month.** Use the local synthetic demo for development. `make dev` and `make smoke` use local containers and mocked voice providers, giving this path $0 in incremental AWS, LiveKit and Twilio charges. Keep hosted staging and its release workflow disabled under this budget.
+**Current project budget is $30 total per month.** Develop locally with synthetic data. `make dev` and `make smoke` use local containers and mocked voice providers, giving this path $0 in incremental AWS, LiveKit and Twilio charges. Keep hosted staging and its release workflow disabled under this budget.
 
-## Monthly demo estimate
+## Monthly synthetic call test estimate
 
 Assume six scheduled five-minute calls with consenting testers, three inbound and three outbound to ordinary contiguous-US local numbers. The agent, API and database run on the developer's computer while it is awake. The agent connects outbound to LiveKit Build and the API stays on loopback. Local tests with mocked voice providers cost $0 in vendor usage. [Local setup](LOCAL_DEVELOPMENT.md)
 
@@ -14,7 +14,7 @@ Assume six scheduled five-minute calls with consenting testers, three inbound an
 | Deepgram and Cartesia through LiveKit | 30 STT minutes × $0.0077 plus 18,000 TTS characters × $50 per million | $1.13 of the $2.50 included inference credit |
 | Bedrock Nova Micro | 100,000 input and 10,000 output tokens on demand at the published example US rates | About half a cent |
 
-**Expected provider usage bill is about $1.36 before taxes and fees** with the included LiveKit allowances available. Allow **$5/month** for this schedule. The owner's overall monthly ceiling is **$30**, and provider alerts do not enforce it across vendors. Check remaining credits, destination rates and any prepaid opening balance before buying a number. A required top-up can make the first cash payment higher than the usage estimate. If available credit runs out, pause testing. This estimate covers scheduled synthetic demos and excludes patient traffic and 24/7 availability. [Twilio US rates](https://www.twilio.com/en-us/sip-trunking/pricing/us) · [LiveKit Build allowances and model rates](https://livekit.com/pricing.md) · [AWS Nova Micro token pricing](https://aws.amazon.com/blogs/machine-learning/cost-efficient-custom-text-to-sql-using-amazon-nova-micro-and-amazon-bedrock-on-demand-inference/)
+**Expected provider usage bill is about $1.36 before taxes and fees** with the included LiveKit allowances available. Allow **$5/month** for this schedule. The owner's overall monthly ceiling is **$30**, and provider alerts do not enforce it across vendors. Check remaining credits, destination rates and any prepaid opening balance before buying a number. A required top-up can make the first cash payment higher than the usage estimate. If available credit runs out, pause testing. This estimate covers scheduled synthetic test calls and excludes patient traffic and 24/7 availability. [Twilio US rates](https://www.twilio.com/en-us/sip-trunking/pricing/us) · [LiveKit Build allowances and model rates](https://livekit.com/pricing.md) · [AWS Nova Micro token pricing](https://aws.amazon.com/blogs/machine-learning/cost-efficient-custom-text-to-sql-using-amazon-nova-micro-and-amazon-bedrock-on-demand-inference/)
 
 ## Future hosted staging
 

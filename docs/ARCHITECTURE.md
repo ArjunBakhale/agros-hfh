@@ -1,5 +1,7 @@
 # Architecture
 
+Agros is an early, pre-EHR platform for proactive patient health management. The intended flow is for the voice agent to check in with patients and connect them to education programs when those conversations indicate a need. The diagram shows the current call path, exercised only with synthetic data; it does not include automated outreach, program enrollment, or hospital EHR integration.
+
 ```mermaid
 flowchart LR
   Patient --> PSTN --> Twilio["Twilio · Elastic SIP Trunk"]
@@ -22,7 +24,7 @@ flowchart LR
   end
 ```
 
-Twilio supplies the number and carrier connection. LiveKit operates the SIP gateway, rooms, agent hosting, interruption handling and model routing. Only LiveKit credentials are needed for voice inference. The AWS plugin sends the current utterance to Bedrock for intent classification. The model cannot form a spoken answer or choose arbitrary HTTP URLs. The dialogue layer maps labels to bounded tools and approved demo text.
+Twilio supplies the number and carrier connection. LiveKit operates the SIP gateway, rooms, agent hosting, interruption handling and model routing. Only LiveKit credentials are needed for voice inference. The AWS plugin sends the current utterance to Bedrock for intent classification. The model cannot form a spoken answer or choose arbitrary HTTP URLs. The dialogue layer maps labels to bounded tools and controlled responses.
 
 **Potential PHI path.** Caller audio and speech-derived content cross the carrier, LiveKit and inference-provider boundaries. Text crosses the AWS Bedrock boundary. The API receives controlled categories and opaque IDs. Even identifiers and call timestamps can become sensitive when linked to a person. No component in this release is approved for real patients.
 

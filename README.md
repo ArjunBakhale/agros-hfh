@@ -1,6 +1,8 @@
-# Agros healthcare voice pilot
+# Agros proactive patient health platform
 
-A synthetic caller can ask about a sample education program, record interest, or request human follow-up. The API stores the outcome in PostgreSQL and a worker processes call completion. The local demo requires no cloud accounts.
+Agros is an early version of a platform for proactively managing patient health, ahead of integration with hospital electronic health records (EHRs). The intended workflow is for a voice agent to reach out for health check-ins and connect patients with education programs when signals from those check-ins indicate a need.
+
+This pre-EHR release uses synthetic data only. A synthetic caller can ask about a sample education program, express interest, or request human follow-up. The API stores the outcome in PostgreSQL and a worker processes call completion. Automated outreach and program enrollment are not part of this release. Local development requires no cloud accounts.
 
 ```sh
 make doctor

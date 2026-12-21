@@ -1,6 +1,6 @@
 # 002 · livekit inference for stt tts
 
-Accepted for the synthetic platform bootstrap.
+Accepted for the early pre-EHR platform.
 
 **Context.** Speech providers receive content and direct integrations add credentials and contracting boundaries.
 

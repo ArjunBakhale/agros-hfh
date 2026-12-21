@@ -1,6 +1,6 @@
 # Security and PHI boundary
 
-**Synthetic use only.** Clinical leadership owns content approval. The hospital privacy/security owner must authorize the production data flow after the vendor agreements, account configuration and operational controls have been verified. A code review, successful demo or BAA alone cannot authorize PHI processing.
+**Synthetic use only in the current pre-EHR release.** Clinical leadership owns content approval. The hospital privacy/security owner must authorize the production data flow after the vendor agreements, account configuration and operational controls have been verified. A code review, successful synthetic test or BAA alone cannot authorize PHI processing.
 
 | Surface | Control and evidence required |
 |---|---|
