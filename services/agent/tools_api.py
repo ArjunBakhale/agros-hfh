@@ -49,10 +49,8 @@ class Tools:
         response = await self.request("GET", "/v1/education/" + topic)
         return str(response.json()["answer"])
 
-    async def record_patient_interest(self) -> None:
-        await self.request(
-            "POST", self.call_path + "/interest", {"topic": "equipment-demo"}
-        )
+    async def record_patient_interest(self, topic: str = "program") -> None:
+        await self.request("POST", self.call_path + "/interest", {"topic": topic})
 
     async def record_health_signal(self, signal: str) -> None:
         await self.request("POST", self.call_path + "/signals", {"signal": signal})

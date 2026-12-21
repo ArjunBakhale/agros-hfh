@@ -69,9 +69,12 @@ async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
 )
 async def test_dispatch(intent: str):
     paths = []
+    interest_topics = []
 
     def handle(req: httpx.Request) -> httpx.Response:
         paths.append(req.url.path)
+        if req.url.path.endswith("/interest"):
+            interest_topics.append(json.loads(req.content)["topic"])
         return httpx.Response(
             200, json={"answer": "Synthetic equipment demonstration."}
         )
@@ -89,6 +92,9 @@ async def test_dispatch(intent: str):
             assert paths[-1].endswith("/follow-up")
         if intent == "equipment-demo":
             assert paths == ["/v1/education/equipment-demo"]
+        if intent == "interest":
+            assert interest_topics == ["program"]
+            assert answer == "Your interest in the education program has been recorded."
     finally:
         await api.client.aclose()
 
@@ -297,7 +303,7 @@ async def test_real_api():
                     "status": "enrolled",
                 }
             ]
-            assert outcome["interests"] == ["equipment-demo"]
+            assert outcome["interests"] == ["program"]
             assert outcome["followUps"] == ["clinical"]
             assert outcome["processedAt"]
     finally:

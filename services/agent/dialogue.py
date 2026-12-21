@@ -60,7 +60,7 @@ async def respond(
             return "We have not discussed an education program to enroll in yet.", False
         if intent == "interest":
             await tools.record_patient_interest()
-            return "Your interest in a demonstration has been recorded.", False
+            return "Your interest in the education program has been recorded.", False
         reason = {"clinical": "clinical", "follow-up": "requested"}.get(
             intent, "unsupported"
         )
