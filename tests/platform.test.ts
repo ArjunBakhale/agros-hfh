@@ -7,6 +7,7 @@ import {
   audit,
   patients,
   organizations,
+  programReferrals,
 } from "@agros/database";
 import { eq, and } from "drizzle-orm";
 import { demoOrg } from "@agros/contracts";
@@ -113,6 +114,126 @@ test("API, constraints and retry-safe completion", async () => {
       ).length,
       1,
     );
+  } finally {
+    await app.close();
+    await close();
+  }
+});
+
+test("Patient-linked signals and referral status are recorded and returned", async () => {
+  const { db, close } = connect(process.env.DATABASE_URL!);
+  const writer = randomUUID();
+  const reader = randomUUID();
+  const callId = randomUUID();
+  const patientId = "00000000-0000-4000-8000-000000000003";
+  const url = "/v1/calls/" + callId;
+  const app = server(new Repository(db, demoOrg), writer, reader);
+  const writeHeaders = { authorization: "Bearer " + writer };
+  const detail = () =>
+    app.inject({ url, headers: { authorization: "Bearer " + reader } });
+  const post = (action: string, payload: Record<string, string>) =>
+    app.inject({
+      url: url + "/" + action,
+      method: "POST",
+      headers: writeHeaders,
+      payload,
+    });
+  const signal = "medication-adherence";
+  const program = "medication-management";
+  try {
+    assert.equal((await post("signals", { signal })).statusCode, 404);
+    assert.equal(
+      (
+        await app.inject({
+          url,
+          method: "PUT",
+          headers: writeHeaders,
+          payload: { patientId },
+        })
+      ).statusCode,
+      200,
+    );
+    const empty = await detail();
+    assert.equal(empty.statusCode, 200);
+    assert.deepEqual(
+      {
+        patientId: empty.json().patientId,
+        patientExternalId: empty.json().patientExternalId,
+        signals: empty.json().signals,
+        referrals: empty.json().referrals,
+        interests: empty.json().interests,
+        followUps: empty.json().followUps,
+      },
+      {
+        patientId,
+        patientExternalId: "patient-001",
+        signals: [],
+        referrals: [],
+        interests: [],
+        followUps: [],
+      },
+    );
+    assert.equal(
+      (await post("signals", { signal: "invalid" })).statusCode,
+      400,
+    );
+    assert.equal(
+      (await post("signals", { signal, extra: "invalid" })).statusCode,
+      400,
+    );
+    assert.equal(
+      (await post("referrals", { program, signal, status: "invalid" }))
+        .statusCode,
+      400,
+    );
+    assert.equal((await post("signals", { signal })).statusCode, 204);
+    assert.equal((await post("signals", { signal })).statusCode, 204);
+    assert.equal(
+      (await post("referrals", { program, signal })).statusCode,
+      204,
+    );
+    assert.deepEqual((await detail()).json().referrals, [
+      { program, signal, status: "recommended" },
+    ]);
+    assert.equal(
+      (await post("referrals", { program, signal, status: "enrolled" }))
+        .statusCode,
+      204,
+    );
+    assert.equal(
+      (await post("interest", { topic: "equipment-demo" })).statusCode,
+      204,
+    );
+    assert.equal(
+      (await post("follow-up", { reason: "clinical" })).statusCode,
+      204,
+    );
+    assert.equal((await post("complete", {})).statusCode, 204);
+    assert.equal(
+      (await post("referrals", { program, signal, status: "declined" }))
+        .statusCode,
+      409,
+    );
+    const outcome = (await detail()).json();
+    assert.deepEqual(outcome.signals, [signal]);
+    assert.deepEqual(outcome.referrals, [
+      { program, signal, status: "enrolled" },
+    ]);
+    assert.deepEqual(outcome.interests, ["equipment-demo"]);
+    assert.deepEqual(outcome.followUps, ["clinical"]);
+
+    const storedReferrals = await db
+      .select()
+      .from(programReferrals)
+      .where(eq(programReferrals.callId, callId));
+    assert.equal(storedReferrals.length, 1);
+    assert.equal(storedReferrals[0].patientId, patientId);
+    const actions = await db
+      .select({ action: audit.action })
+      .from(audit)
+      .where(and(eq(audit.resourceId, callId), eq(audit.actor, "agent")));
+    assert.ok(actions.some(({ action }) => action === "signals"));
+    assert.ok(actions.some(({ action }) => action === "referrals"));
   } finally {
     await app.close();
     await close();

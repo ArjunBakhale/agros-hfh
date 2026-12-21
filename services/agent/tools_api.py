@@ -37,8 +37,10 @@ class Tools:
         resp.raise_for_status()
         return resp
 
-    async def start(self) -> None:
-        await self.request("PUT", self.call_path, {})
+    async def start(self, patient_id: UUID | None = None) -> None:
+        await self.request(
+            "PUT", self.call_path, {"patientId": str(patient_id)} if patient_id else {}
+        )
 
     async def complete(self) -> None:
         await self.request("POST", self.call_path + "/complete", {})
@@ -50,6 +52,18 @@ class Tools:
     async def record_patient_interest(self) -> None:
         await self.request(
             "POST", self.call_path + "/interest", {"topic": "equipment-demo"}
+        )
+
+    async def record_health_signal(self, signal: str) -> None:
+        await self.request("POST", self.call_path + "/signals", {"signal": signal})
+
+    async def record_program_referral(
+        self, program: str, signal: str, status: str = "recommended"
+    ) -> None:
+        await self.request(
+            "POST",
+            self.call_path + "/referrals",
+            {"program": program, "signal": signal, "status": status},
         )
 
     async def record_unanswered_question(self, reason: str) -> None:

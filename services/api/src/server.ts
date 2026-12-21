@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { timingSafeEqual, createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { callParams, startBody, topics } from "@agros/contracts";
-import { recordAction } from "./call-service.ts";
+import { actionBodies, recordAction, type Action } from "./call-service.ts";
 import { log } from "@agros/logging";
 import { Repository, DomainError } from "./repository.ts";
 function matches(header: string | undefined, token: string) {
@@ -87,12 +87,7 @@ export function server(
       startBody.parse(req.body).patientId,
     ),
   );
-  for (const action of [
-    "interest",
-    "questions",
-    "follow-up",
-    "complete",
-  ] as const) {
+  for (const action of Object.keys(actionBodies) as Action[]) {
     app.post("/v1/calls/:callId/" + action, async (req, reply) => {
       const id = callParams.parse(req.params).callId;
       await recordAction(repo, id, action, req.body);

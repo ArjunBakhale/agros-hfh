@@ -53,6 +53,47 @@ export const education = pgTable("education_topics", {
   topic: text().primaryKey(),
   answer: text().notNull(),
 });
+export const healthSignals = pgTable(
+  "health_signals",
+  {
+    id: pk(),
+    callId: uuid()
+      .notNull()
+      .references(() => calls.id),
+    signal: text().notNull(),
+    createdAt: time("createdAt"),
+  },
+  (t) => [
+    unique().on(t.callId, t.signal),
+    check(
+      "valid_signal",
+      sql`${t.signal} in ('medication-adherence','symptom-change','care-gap','wellness-ok')`,
+    ),
+  ],
+);
+export const programReferrals = pgTable(
+  "program_referrals",
+  {
+    id: pk(),
+    callId: uuid()
+      .notNull()
+      .references(() => calls.id),
+    patientId: uuid(),
+    program: text()
+      .notNull()
+      .references(() => education.topic),
+    signal: text().notNull(),
+    status: text().default("recommended").notNull(),
+    createdAt: time("createdAt"),
+  },
+  (t) => [
+    unique().on(t.callId, t.program),
+    check(
+      "valid_referral_status",
+      sql`${t.status} in ('recommended','enrolled','declined')`,
+    ),
+  ],
+);
 export const interests = pgTable(
   "patient_interest",
   {
