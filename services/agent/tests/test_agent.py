@@ -1,12 +1,13 @@
 import asyncio
+import json
 import os
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from pydantic import ValidationError
 
-from dialogue import respond
+from dialogue import CheckIn, respond
 from settings import Settings
 from tools_api import Tools
 
@@ -68,9 +69,12 @@ async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
 )
 async def test_dispatch(intent: str):
     paths = []
+    interest_topics = []
 
     def handle(req: httpx.Request) -> httpx.Response:
         paths.append(req.url.path)
+        if req.url.path.endswith("/interest"):
+            interest_topics.append(json.loads(req.content)["topic"])
         return httpx.Response(
             200, json={"answer": "Synthetic equipment demonstration."}
         )
@@ -81,13 +85,16 @@ async def test_dispatch(intent: str):
         return intent
 
     try:
-        answer, finished = await respond("synthetic input", classify, api)
+        answer, finished = await respond("synthetic input", classify, api, CheckIn())
         assert finished == (intent == "end")
         assert "invented free text" not in answer
         if intent in ("clinical", "invented free text", "follow-up"):
             assert paths[-1].endswith("/follow-up")
         if intent == "equipment-demo":
             assert paths == ["/v1/education/equipment-demo"]
+        if intent == "interest":
+            assert interest_topics == ["program"]
+            assert answer == "Your interest in the education program has been recorded."
     finally:
         await api.client.aclose()
 
@@ -98,7 +105,123 @@ async def test_unavailable_tool():
 
     api = Tools(config(), uuid4(), httpx.MockTransport(lambda _: httpx.Response(503)))
     try:
-        assert "could not complete" in (await respond("fixture", classify, api))[0]
+        assert (
+            "could not complete"
+            in (await respond("fixture", classify, api, CheckIn()))[0]
+        )
+    finally:
+        await api.client.aclose()
+
+
+def test_patient_id_from_metadata():
+    from agent import patient_id_from_metadata
+
+    patient_id = uuid4()
+    assert patient_id_from_metadata("") is None
+    assert patient_id_from_metadata("{}") is None
+    assert (
+        patient_id_from_metadata(json.dumps({"patientId": str(patient_id)}))
+        == patient_id
+    )
+    for invalid in ("{", "[]", '{"patientId":null}', '{"patientId":"not-a-uuid"}'):
+        with pytest.raises(ValueError):
+            patient_id_from_metadata(invalid)
+
+
+@pytest.mark.parametrize(
+    ("signal", "program"),
+    [
+        ("medication-adherence", "medication-management"),
+        ("symptom-change", "chronic-care-education"),
+        ("care-gap", "preventive-care"),
+    ],
+)
+async def test_recommend_and_enroll(signal: str, program: str):
+    requests = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        requests.append(
+            (req.url.path, json.loads(req.content) if req.content else None)
+        )
+        return httpx.Response(200, json={"answer": "Approved program content."})
+
+    api = Tools(config(), uuid4(), httpx.MockTransport(handle))
+    check_in = CheckIn()
+
+    async def classify(text: str) -> str:
+        return text
+
+    try:
+        assert "not discussed" in (await respond("enroll", classify, api, check_in))[0]
+        assert requests == []
+        assert await respond(signal, classify, api, check_in) == (
+            "Approved program content.",
+            False,
+        )
+        assert await respond("interest", classify, api, check_in) == (
+            "Your interest in the education program has been recorded.",
+            False,
+        )
+        expected = [(api.call_path + "/signals", {"signal": signal})]
+        if signal == "symptom-change":
+            expected.append((api.call_path + "/follow-up", {"reason": "clinical"}))
+        expected.extend(
+            [
+                (
+                    api.call_path + "/referrals",
+                    {"program": program, "signal": signal, "status": "recommended"},
+                ),
+                ("/v1/education/" + program, None),
+                (api.call_path + "/interest", {"topic": "program"}),
+            ]
+        )
+        assert requests == expected
+        assert "are enrolled" in (await respond("enroll", classify, api, check_in))[0]
+        assert requests == [
+            *expected,
+            (
+                api.call_path + "/referrals",
+                {"program": program, "signal": signal, "status": "enrolled"},
+            ),
+        ]
+    finally:
+        await api.client.aclose()
+
+
+async def test_wellness_signal_and_failed_recommendation():
+    requests = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        requests.append((req.url.path, json.loads(req.content)))
+        return httpx.Response(503 if req.url.path.endswith("/referrals") else 204)
+
+    api = Tools(config(), uuid4(), httpx.MockTransport(handle))
+    check_in = CheckIn()
+
+    async def classify(text: str) -> str:
+        return text
+
+    try:
+        assert (
+            "things are going well"
+            in (await respond("wellness-ok", classify, api, check_in))[0]
+        )
+        assert check_in.recommendation is None
+        assert requests == [(api.call_path + "/signals", {"signal": "wellness-ok"})]
+        assert (
+            "could not complete"
+            in (await respond("care-gap", classify, api, check_in))[0]
+        )
+        assert check_in.recommendation is None
+        assert "not discussed" in (await respond("enroll", classify, api, check_in))[0]
+        assert requests[-1] == (
+            api.call_path + "/referrals",
+            {
+                "program": "preventive-care",
+                "signal": "care-gap",
+                "status": "recommended",
+            },
+        )
     finally:
         await api.client.aclose()
 
@@ -118,24 +241,38 @@ async def test_real_api():
     )
     call_id = uuid4()
     api = Tools(cfg, call_id)
+    patient_id = UUID("00000000-0000-4000-8000-000000000003")
+    check_in = CheckIn()
 
     async def classify(text: str) -> str:
         return {
             "synthetic program question": "program",
             "synthetic clinical question": "clinical",
+            "synthetic changed symptom": "symptom-change",
+            "synthetic enrollment request": "enroll",
             "synthetic goodbye": "end",
         }[text]
 
     try:
-        await api.start()
+        await api.start(patient_id=patient_id)
         assert (
             "demonstration"
-            in (await respond("synthetic program question", classify, api))[0]
+            in (await respond("synthetic program question", classify, api, check_in))[0]
         )
         await api.record_patient_interest()
-        message, finished = await respond("synthetic clinical question", classify, api)
+        message, finished = await respond(
+            "synthetic clinical question", classify, api, check_in
+        )
         assert "human follow-up" in message and not finished
-        message, finished = await respond("synthetic goodbye", classify, api)
+        message, finished = await respond(
+            "synthetic changed symptom", classify, api, check_in
+        )
+        assert "chronic care education program" in message and not finished
+        message, finished = await respond(
+            "synthetic enrollment request", classify, api, check_in
+        )
+        assert "are enrolled" in message and not finished
+        message, finished = await respond("synthetic goodbye", classify, api, check_in)
         assert "Goodbye" in message and finished
         await api.complete()
         await api.complete()
@@ -145,8 +282,35 @@ async def test_real_api():
                     detail = await web.get(f"http://127.0.0.1:3000/calls/{call_id}")
                     assert detail.status_code == 200 and str(call_id) in detail.text
                     if "Worker processed" in detail.text:
+                        for expected in (
+                            "patient-001",
+                            "symptom-change",
+                            "chronic-care-education",
+                            "enrolled",
+                            "clinical",
+                        ):
+                            assert expected in detail.text
                         break
                     await asyncio.sleep(1)
+            data = await web.get(
+                f"http://127.0.0.1:8080/v1/calls/{call_id}",
+                headers={"Authorization": "Bearer " + os.environ["WEB_READ_TOKEN"]},
+            )
+            data.raise_for_status()
+            outcome = data.json()
+            assert outcome["patientId"] == str(patient_id)
+            assert outcome["patientExternalId"] == "patient-001"
+            assert outcome["signals"] == ["symptom-change"]
+            assert outcome["referrals"] == [
+                {
+                    "program": "chronic-care-education",
+                    "signal": "symptom-change",
+                    "status": "enrolled",
+                }
+            ]
+            assert outcome["interests"] == ["program"]
+            assert outcome["followUps"] == ["clinical"]
+            assert outcome["processedAt"]
     finally:
         await api.client.aclose()
 

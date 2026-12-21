@@ -8,6 +8,13 @@
       "when": 1795922369843,
       "tag": "0000_stiff_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797877989404,
+      "tag": "0001_proactive_checkin",
+      "breakpoints": true
     }
   ]
 }

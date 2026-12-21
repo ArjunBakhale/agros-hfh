@@ -1,8 +1,9 @@
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from aiobotocore.session import AioSession  # type: ignore[import-untyped]
 from livekit.agents import (
@@ -19,7 +20,7 @@ from livekit.agents import (
 )
 from livekit.plugins import aws, silero
 
-from dialogue import GREETING, respond
+from dialogue import GREETING, CheckIn, respond
 from settings import Settings, Startup
 from tools_api import Tools
 
@@ -42,6 +43,7 @@ class Educator(Agent):
         super().__init__(instructions=PROMPT)
         self.api = tools
         self.classifier = model
+        self.check_in = CheckIn()
 
     async def classify(self, text: str) -> str:
         ctx = llm.ChatContext()
@@ -64,14 +66,31 @@ class Educator(Agent):
             (m.text_content for m in reversed(chat_ctx.messages()) if m.role == "user"),
             "",
         )
-        answer, finished = await respond(latest or "", self.classify, self.api)
+        answer, finished = await respond(
+            latest or "", self.classify, self.api, self.check_in
+        )
         if finished and (speech := self.session.current_speech):
             speech.add_done_callback(lambda _: self.session.shutdown(drain=True))
         return answer
 
 
+def patient_id_from_metadata(metadata: str) -> UUID | None:
+    if not metadata:
+        return None
+    data = json.loads(metadata)
+    if not isinstance(data, dict):
+        raise ValueError("Job metadata must be a JSON object")
+    if "patientId" not in data:
+        return None
+    patient_id = data["patientId"]
+    if not isinstance(patient_id, str):
+        raise ValueError("Job patient ID must be a UUID string")
+    return UUID(patient_id)
+
+
 async def entrypoint(ctx: JobContext) -> None:
     c = Settings()  # type: ignore[call-arg]
+    patient_id = patient_id_from_metadata(ctx.job.metadata)
     tools = Tools(c, uuid4())
 
     async def cleanup() -> None:
@@ -80,7 +99,11 @@ async def entrypoint(ctx: JobContext) -> None:
         finally:
             await tools.client.aclose()
 
-    await tools.start()
+    try:
+        await tools.start(patient_id=patient_id)
+    except Exception:
+        await tools.client.aclose()
+        raise
     ctx.add_shutdown_callback(cleanup)
     model = bedrock(c)
     session: AgentSession = AgentSession(

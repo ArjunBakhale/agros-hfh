@@ -4,6 +4,9 @@ import {
   calls,
   events,
   education,
+  patients,
+  healthSignals,
+  programReferrals,
   interests,
   followups,
   audit,
@@ -36,15 +39,60 @@ export class Repository {
   }
   async detail(id: string) {
     const [row] = await this.db
-      .select()
+      .select({
+        call: calls,
+        patientExternalId: patients.externalId,
+      })
       .from(calls)
+      .leftJoin(
+        patients,
+        and(
+          eq(calls.patientId, patients.id),
+          eq(calls.organizationId, patients.organizationId),
+        ),
+      )
       .where(and(eq(calls.id, id), eq(calls.organizationId, this.org)));
     if (!row) throw new DomainError(404, "CALL_NOT_FOUND");
-    const [event] = await this.db
-      .select({ processedAt: events.processedAt })
-      .from(events)
-      .where(and(eq(events.callId, id), eq(events.kind, "call.completed")));
-    return { ...row, processedAt: event?.processedAt ?? null };
+    const [[event], signals, referrals, interestRows, followUpRows] =
+      await Promise.all([
+        this.db
+          .select({ processedAt: events.processedAt })
+          .from(events)
+          .where(and(eq(events.callId, id), eq(events.kind, "call.completed"))),
+        this.db
+          .select({ signal: healthSignals.signal })
+          .from(healthSignals)
+          .where(eq(healthSignals.callId, id))
+          .orderBy(healthSignals.createdAt, healthSignals.signal),
+        this.db
+          .select({
+            program: programReferrals.program,
+            signal: programReferrals.signal,
+            status: programReferrals.status,
+          })
+          .from(programReferrals)
+          .where(eq(programReferrals.callId, id))
+          .orderBy(programReferrals.createdAt, programReferrals.program),
+        this.db
+          .select({ topic: interests.topic })
+          .from(interests)
+          .where(eq(interests.callId, id))
+          .orderBy(interests.topic),
+        this.db
+          .select({ reason: followups.reason })
+          .from(followups)
+          .where(eq(followups.callId, id))
+          .orderBy(followups.reason),
+      ]);
+    return {
+      ...row.call,
+      patientExternalId: row.patientExternalId,
+      processedAt: event?.processedAt ?? null,
+      signals: signals.map(({ signal }) => signal),
+      referrals,
+      interests: interestRows.map(({ topic }) => topic),
+      followUps: followUpRows.map(({ reason }) => reason),
+    };
   }
   async content(topic: string) {
     const [row] = await this.db
@@ -89,6 +137,30 @@ export class Repository {
           .insert(events)
           .values({ callId: id, kind: "question." + command.reason })
           .onConflictDoNothing();
+      if (action === "signals")
+        await tx
+          .insert(healthSignals)
+          .values({ callId: id, signal: command.signal })
+          .onConflictDoNothing();
+      if (action === "referrals")
+        await tx
+          .insert(programReferrals)
+          .values({
+            callId: id,
+            patientId: call.patientId,
+            program: command.program,
+            signal: command.signal,
+            status: command.status,
+          })
+          .onConflictDoUpdate({
+            target: [programReferrals.callId, programReferrals.program],
+            set: {
+              status:
+                command.status === "recommended"
+                  ? sql`${programReferrals.status}`
+                  : command.status,
+            },
+          });
       if (action === "complete") {
         await tx
           .update(calls)

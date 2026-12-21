@@ -8,12 +8,15 @@ try {
       sql`grant usage on schema public to agros_api, agros_worker`,
     );
     await tx.execute(
-      sql`grant select on organizations,calls,call_events,education_topics to agros_api`,
+      sql`grant select on organizations,patients,calls,call_events,education_topics,patient_interest,follow_up_requests,health_signals,program_referrals to agros_api`,
     );
     await tx.execute(
-      sql`grant insert on calls,patient_interest,call_events,follow_up_requests,audit_events to agros_api`,
+      sql`grant insert on calls,patient_interest,call_events,follow_up_requests,health_signals,program_referrals,audit_events to agros_api`,
     );
     await tx.execute(sql`grant update ("completedAt") on calls to agros_api`);
+    await tx.execute(
+      sql`grant update (status) on program_referrals to agros_api`,
+    );
     await tx.execute(sql`grant select on calls,call_events to agros_worker`);
     await tx.execute(
       sql`grant update ("publishedAt","processedAt") on call_events to agros_worker`,
