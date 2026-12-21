@@ -23,10 +23,6 @@ Use an isolated Twilio account or subaccount and the approved LiveKit staging pr
 
    A number attached to another trunk or a custom voice application requires separate review. The scripts report routing conflicts and preserve the existing resources. Do not resolve a conflict by clearing the number's routing automatically. [LiveKit Twilio setup](https://docs.livekit.io/telephony/start/providers/twilio/)
 
-6. **Approved staff test.** From the consented endpoint, call the staging number, ask a synthetic education question, request follow-up and say goodbye. Open the call detail page and verify worker completion. For the single outbound test, use the verified outbound trunk ID. Keep CLI output private. A timeout can occur after dialing starts. Inspect carrier and room status before considering a retry.
-
-   ```sh
-   lk --project "$LIVEKIT_PROJECT" sip participant create --trunk "$OUTBOUND_ID" --from "$TEST_DID" --to "$LAB_CALLER" --identity synthetic-caller --room "demo-$(uuidgen)" --agent-name agros-education --wait
-   ```
+6. **Approved staff test.** From the consented endpoint, call the staging number, ask a synthetic education question, request follow-up and say goodbye. Open the call detail page and verify worker completion. For the single outbound test, follow [the patient-linked acceptance check](../../docs/PRODUCTION_CHECKIN.md#5-authorize-one-staff-only-synthetic-call) using only the staging project, trunk and numbers.
 
 Record only pass/fail and opaque call IDs. Check session closure, synthetic event processing, absence of recording and transcript storage, and redacted application logs. Twilio may retain carrier call-detail metadata even when recording is disabled.
