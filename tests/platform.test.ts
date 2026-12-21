@@ -200,7 +200,10 @@ test("Patient-linked signals and referral status are recorded and returned", asy
         .statusCode,
       204,
     );
-    assert.equal((await post("referrals", { program, signal })).statusCode, 204);
+    assert.equal(
+      (await post("referrals", { program, signal })).statusCode,
+      204,
+    );
     assert.deepEqual((await detail()).json().referrals, [
       { program, signal, status: "enrolled" },
     ]);
