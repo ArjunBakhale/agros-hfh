@@ -52,6 +52,11 @@ run "single_egress_only_host" {
   }
 
   assert {
+    condition     = anytrue([for rule in aws_vpc_security_group_egress_rule.host : rule.ip_protocol == "tcp" && rule.from_port == 80 && rule.to_port == 80])
+    error_message = "Fresh host builds need TCP/80 egress for the Node base image's Debian apt mirrors."
+  }
+
+  assert {
     condition     = one(aws_instance.host[0].metadata_options).http_tokens == "required" && one(aws_instance.host[0].root_block_device).encrypted && one(aws_instance.host[0].credit_specification).cpu_credits == "standard"
     error_message = "Expected IMDSv2, encrypted storage and no paid CPU credit bursts."
   }

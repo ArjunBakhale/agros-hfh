@@ -98,7 +98,7 @@ resource "aws_security_group" "host" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "host" {
-  for_each          = { https = ["tcp", 443, 443], rtc_tcp = ["tcp", 7881, 7881], turn = ["udp", 3478, 3478], rtc_udp = ["udp", 50000, 60000] }
+  for_each          = { apt_http = ["tcp", 80, 80], https = ["tcp", 443, 443], rtc_tcp = ["tcp", 7881, 7881], turn = ["udp", 3478, 3478], rtc_udp = ["udp", 50000, 60000] }
   security_group_id = aws_security_group.host.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = each.value[0]
