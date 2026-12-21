@@ -21,6 +21,7 @@ from livekit.agents import (
 from livekit.plugins import aws, silero
 
 from dialogue import GREETING, CheckIn, respond
+from outbound import EDUCATION_AGENT
 from settings import Settings, Startup
 from tools_api import Tools
 
@@ -75,23 +76,27 @@ class Educator(Agent):
 
 
 def patient_id_from_metadata(metadata: str) -> UUID | None:
+    return metadata_id(metadata, "patientId")
+
+
+def metadata_id(metadata: str, key: str) -> UUID | None:
     if not metadata:
         return None
     data = json.loads(metadata)
     if not isinstance(data, dict):
         raise ValueError("Job metadata must be a JSON object")
-    if "patientId" not in data:
+    if key not in data:
         return None
-    patient_id = data["patientId"]
-    if not isinstance(patient_id, str):
-        raise ValueError("Job patient ID must be a UUID string")
-    return UUID(patient_id)
+    identifier = data[key]
+    if not isinstance(identifier, str):
+        raise ValueError("Job identifier must be a UUID string")
+    return UUID(identifier)
 
 
 async def entrypoint(ctx: JobContext) -> None:
     c = Settings()  # type: ignore[call-arg]
     patient_id = patient_id_from_metadata(ctx.job.metadata)
-    tools = Tools(c, uuid4())
+    tools = Tools(c, metadata_id(ctx.job.metadata, "callId") or uuid4())
 
     async def cleanup() -> None:
         try:
@@ -143,7 +148,7 @@ def register(server: AgentServer, startup: Startup) -> None:
             on_request=reject_bootstrap_job,
         )
     else:
-        server.rtc_session(entrypoint, agent_name="agros-education")
+        server.rtc_session(entrypoint, agent_name=EDUCATION_AGENT)
 
 
 async def verify_private_api(config: Settings) -> None:
@@ -154,18 +159,24 @@ async def verify_private_api(config: Settings) -> None:
         await tools.client.aclose()
 
 
-if __name__ == "__main__":
+def main() -> None:
     # SDK diagnostics can contain utterances, SIP identities and provider errors.
     logging.disable(logging.CRITICAL)
     server = AgentServer()
     if sys.argv[1:2] == ["download-files"]:
-        server.rtc_session(entrypoint, agent_name="agros-education")
+        server.rtc_session(entrypoint, agent_name=EDUCATION_AGENT)
     else:
         startup = Startup()  # type: ignore[call-arg]
         if startup.agent_mode == "active":
             config = Settings()  # type: ignore[call-arg]
-            if sys.argv[1:2] == ["start"] and startup.environment == "staging":
-                # Only register for staging calls once TLS, token and seeded content work.
+            if sys.argv[1:2] == ["start"] and startup.environment in (
+                "staging",
+                "production",
+            ):
                 asyncio.run(verify_private_api(config))
         register(server, startup)
     cli.run_app(server)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # Architecture
 
-Agros is an early, pre-EHR platform for proactive patient health management. The intended flow is for the voice agent to check in with patients and connect them to education programs when those conversations indicate a need. The diagram shows the current call path, exercised only with synthetic data; it does not include automated outreach, program enrollment, or hospital EHR integration.
+Agros is an early, pre-EHR platform for proactive patient health management. The [operator-run synthetic check-in](PRODUCTION_CHECKIN.md) dials one consenting staff endpoint and dispatches the educator with the seeded patient fixture. The educator can record a signal and, on explicit acceptance, mark its education referral enrolled; this is an Agros record, not enrollment into an external program. There is no automated outreach, real patient onboarding, or hospital EHR integration.
 
 ```mermaid
 flowchart LR

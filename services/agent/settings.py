@@ -10,8 +10,11 @@ class Startup(BaseSettings):
 
     @model_validator(mode="after")
     def restrict_bootstrap(self) -> "Startup":
-        if self.agent_mode == "bootstrap" and self.environment != "staging":
-            raise ValueError("Bootstrap mode is available only in staging")
+        if self.agent_mode == "bootstrap" and self.environment not in (
+            "staging",
+            "production",
+        ):
+            raise ValueError("Bootstrap mode is available only in hosted environments")
         return self
 
 

@@ -29,7 +29,8 @@ def test_configuration():
         Settings.model_validate({**config().model_dump(), "environment": "production"})
 
 
-async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
+@pytest.mark.parametrize("environment", ["staging", "production"])
+async def test_hosted_bootstrap_rejects_dispatch_without_runtime_secrets(environment):
     from unittest.mock import AsyncMock, Mock
 
     from livekit.agents import AgentServer, JobRequest
@@ -38,7 +39,7 @@ async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
     from settings import Startup
 
     server = Mock(spec=AgentServer)
-    register(server, Startup(environment="staging", agent_mode="bootstrap"))
+    register(server, Startup(environment=environment, agent_mode="bootstrap"))
     (handler,) = server.rtc_session.call_args.args
     options = server.rtc_session.call_args.kwargs
     assert options["agent_name"] == "agros-bootstrap"
@@ -50,9 +51,35 @@ async def test_staging_bootstrap_rejects_dispatch_without_runtime_secrets():
         await handler(Mock())
 
     with pytest.raises(ValidationError):
-        Startup(environment="production", agent_mode="bootstrap")
+        Startup(environment="local", agent_mode="bootstrap")
     register(server, Startup(environment="staging"))
     server.rtc_session.assert_called_with(entrypoint, agent_name="agros-education")
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_hosted_startup_probes_before_registering(monkeypatch, environment):
+    from unittest.mock import AsyncMock, Mock
+
+    import agent
+
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "start"])
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("AGENT_MODE", "active")
+    settings = Mock()
+    monkeypatch.setattr(agent, "Settings", Mock(return_value=settings))
+    monkeypatch.setattr(agent.logging, "disable", Mock())
+    monkeypatch.setattr(agent, "AgentServer", Mock())
+    monkeypatch.setattr(agent.cli, "run_app", Mock())
+    register = Mock()
+    monkeypatch.setattr(agent, "register", register)
+    probe = AsyncMock(side_effect=RuntimeError("API unavailable"))
+    monkeypatch.setattr(agent, "verify_private_api", probe)
+
+    with pytest.raises(RuntimeError, match="API unavailable"):
+        agent.main()
+    probe.assert_awaited_once_with(settings)
+    register.assert_not_called()
+    agent.cli.run_app.assert_not_called()
 
 
 @pytest.mark.parametrize(
