@@ -30,7 +30,8 @@ resource "aws_iam_policy" "freeze" {
       {
         Effect = "Deny"
         NotAction = [
-          "sts:GetCallerIdentity", "tag:GetResources", "budgets:ViewBudget",
+          "sts:GetCallerIdentity", "tag:GetResources",
+          "budgets:ViewBudget", "budgets:DescribeBudgetAction", "budgets:ListTagsForResource",
           "ec2:Describe*", "ec2:StopInstances", "ec2:TerminateInstances", "ec2:Delete*",
           "ec2:DisassociateRouteTable", "ec2:DetachInternetGateway",
           "sqs:GetQueue*", "sqs:ListQueueTags", "sqs:DeleteQueue",

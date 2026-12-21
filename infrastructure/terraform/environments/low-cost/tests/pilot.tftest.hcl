@@ -36,6 +36,14 @@ run "guardrails_without_billable_host" {
     condition     = jsondecode(aws_iam_policy.freeze.policy).Statement[0].Effect == "Deny" && !contains(jsondecode(aws_iam_policy.freeze.policy).Statement[0].NotAction, "ec2:RunInstances") && contains(jsondecode(aws_iam_policy.freeze.policy).Statement[0].NotAction, "ec2:StopInstances")
     error_message = "The deny policy must prevent new compute while preserving permission to stop existing compute."
   }
+
+  assert {
+    condition = alltrue([
+      for action in ["budgets:ViewBudget", "budgets:DescribeBudgetAction", "budgets:ListTagsForResource", "ec2:Describe*", "ec2:TerminateInstances"] :
+      contains(jsondecode(aws_iam_policy.freeze.policy).Statement[0].NotAction, action)
+    ])
+    error_message = "The freeze must leave the Budget refresh and EC2 termination permissions needed for host-only teardown."
+  }
 }
 
 run "single_egress_only_host" {
