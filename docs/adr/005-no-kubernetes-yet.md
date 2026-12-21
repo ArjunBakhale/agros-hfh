@@ -1,6 +1,6 @@
 # 005 · no kubernetes yet
 
-Accepted for the synthetic platform bootstrap.
+Accepted for the early pre-EHR platform.
 
 **Context.** Three small application containers need private networking and rolling deployment.
 

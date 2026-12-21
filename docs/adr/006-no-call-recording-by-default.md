@@ -1,6 +1,6 @@
 # 006 · no call recording by default
 
-Accepted for the synthetic platform bootstrap.
+Accepted for the early pre-EHR platform.
 
 **Context.** Full speech and transcripts increase patient confidentiality and retention obligations.
 

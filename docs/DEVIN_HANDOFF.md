@@ -12,7 +12,9 @@
 
 ## System map
 
-This pilot demonstrates non-clinical education, structured interest and a request for human follow-up. The Next.js server in apps/web reads synthetic calls. services/api owns internal HTTP authorization, validation and transactions. services/worker publishes and consumes call completion. services/agent runs on LiveKit Cloud. All patient-facing speech comes from controlled application content. The classifier instructions live in services/agent/prompts. AWS is the system of record. Twilio owns carrier routing.
+Agros is an early version of the proactive patient health platform, before hospital EHR integration. The voice agent is intended to check in with patients proactively and connect them to education programs when signals indicate a need. The current synthetic-only workflow supports non-clinical education, recording interest and requesting human follow-up; it does not automate outreach or enrollment.
+
+The Next.js server in apps/web reads synthetic calls. services/api owns internal HTTP authorization, validation and transactions. services/worker publishes and consumes call completion. services/agent runs on LiveKit Cloud. All patient-facing speech comes from controlled application content. The classifier instructions live in services/agent/prompts. AWS is the system of record. Twilio owns carrier routing.
 
 packages/contracts contains Zod request and queue contracts, packages/database holds typed tables and SQL migrations, packages/config validates service environments and packages/logging owns permitted metadata. infrastructure/terraform separates account bootstrap from the shared platform and its two environment roots. scripts/bootstrap contains identity diagnostics and first-time setup. GitHub workflows verify the checkout and release environment-scoped artifacts.
 
