@@ -52,7 +52,7 @@ async def respond(
                 "If you may be experiencing an emergency, contact your local emergency service.",
                 False,
             )
-        if intent in {"enroll", "interest"} and check_in.recommendation:
+        if intent == "enroll" and check_in.recommendation:
             program, signal = check_in.recommendation
             await tools.record_program_referral(program, signal, "enrolled")
             return "You are enrolled in the education program we discussed.", False

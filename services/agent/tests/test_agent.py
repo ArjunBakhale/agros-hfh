@@ -129,14 +129,14 @@ def test_patient_id_from_metadata():
 
 
 @pytest.mark.parametrize(
-    ("signal", "program", "enrollment_intent"),
+    ("signal", "program"),
     [
-        ("medication-adherence", "medication-management", "enroll"),
-        ("symptom-change", "chronic-care-education", "enroll"),
-        ("care-gap", "preventive-care", "interest"),
+        ("medication-adherence", "medication-management"),
+        ("symptom-change", "chronic-care-education"),
+        ("care-gap", "preventive-care"),
     ],
 )
-async def test_recommend_and_enroll(signal: str, program: str, enrollment_intent: str):
+async def test_recommend_and_enroll(signal: str, program: str):
     requests = []
 
     def handle(req: httpx.Request) -> httpx.Response:
@@ -158,9 +158,9 @@ async def test_recommend_and_enroll(signal: str, program: str, enrollment_intent
             "Approved program content.",
             False,
         )
-        assert (
-            "are enrolled"
-            in (await respond(enrollment_intent, classify, api, check_in))[0]
+        assert await respond("interest", classify, api, check_in) == (
+            "Your interest in the education program has been recorded.",
+            False,
         )
         expected = [(api.call_path + "/signals", {"signal": signal})]
         if signal == "symptom-change":
@@ -172,13 +172,18 @@ async def test_recommend_and_enroll(signal: str, program: str, enrollment_intent
                     {"program": program, "signal": signal, "status": "recommended"},
                 ),
                 ("/v1/education/" + program, None),
-                (
-                    api.call_path + "/referrals",
-                    {"program": program, "signal": signal, "status": "enrolled"},
-                ),
+                (api.call_path + "/interest", {"topic": "program"}),
             ]
         )
         assert requests == expected
+        assert "are enrolled" in (await respond("enroll", classify, api, check_in))[0]
+        assert requests == [
+            *expected,
+            (
+                api.call_path + "/referrals",
+                {"program": program, "signal": signal, "status": "enrolled"},
+            ),
+        ]
     finally:
         await api.client.aclose()
 
