@@ -185,6 +185,8 @@ resource "aws_instance" "host" {
   }
 
   lifecycle {
+    ignore_changes = [ami]
+
     precondition {
       condition     = startswith(data.aws_caller_identity.provisioner[0].arn, "arn:aws:sts::${var.account_id}:assumed-role/${var.provisioner_role_name}/")
       error_message = "Assume the dedicated budget-scoped provisioner role before launching the host."
