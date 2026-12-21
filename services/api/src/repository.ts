@@ -154,7 +154,12 @@ export class Repository {
           })
           .onConflictDoUpdate({
             target: [programReferrals.callId, programReferrals.program],
-            set: { status: command.status },
+            set: {
+              status:
+                command.status === "recommended"
+                  ? sql`${programReferrals.status}`
+                  : command.status,
+            },
           });
       if (action === "complete") {
         await tx
