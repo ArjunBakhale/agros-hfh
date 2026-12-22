@@ -1,0 +1,119 @@
+name: agros-low-cost
+
+x-db-env: &db-env
+  ENVIRONMENT: local
+x-boot: &boot
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  db:
+    <<: *boot
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agros
+      POSTGRES_DB: agros
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?set MIGRATION_DB_PASSWORD}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?set API_DB_PASSWORD}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?set WORKER_DB_PASSWORD}
+    command: ["postgres", "-c", "max_connections=25", "-c", "shared_buffers=64MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U agros"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  migrate:
+    profiles: [maintenance]
+    build: {context: ../.., target: api}
+    image: agros-low-cost-api:pilot
+    environment:
+      <<: *db-env
+      DATABASE_URL: postgresql://agros_migration:${MIGRATION_DB_PASSWORD}@db:5432/agros
+    depends_on: {db: {condition: service_healthy}}
+    command: ["sh", "-ec", "pnpm exec tsx packages/database/src/migrate.ts && pnpm exec tsx packages/database/src/grants.ts && pnpm exec tsx packages/database/src/seed.ts"]
+    networks: [db]
+
+  api:
+    <<: *boot
+    build: {context: ../.., target: api}
+    image: agros-low-cost-api:pilot
+    environment:
+      <<: *db-env
+      DATABASE_URL: postgresql://agros_api:${API_DB_PASSWORD}@db:5432/agros
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN:?set API_SERVICE_TOKEN}
+      WEB_READ_TOKEN: ${WEB_READ_TOKEN:?set WEB_READ_TOKEN}
+      ORGANIZATION_ID: "00000000-0000-4000-8000-000000000001"
+    networks: [db, api]
+    depends_on: {db: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *boot
+    build: {context: ../.., target: worker}
+    environment:
+      <<: *db-env
+      DATABASE_URL: postgresql://agros_worker:${WORKER_DB_PASSWORD}@db:5432/agros
+      AWS_REGION: us-east-1
+      QUEUE_URL: ${QUEUE_URL:?set QUEUE_URL}
+    depends_on: {api: {condition: service_healthy}}
+    networks:
+      db: {}
+      egress: {gw_priority: 1}
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now()-Number(require('fs').readFileSync('/tmp/worker-heartbeat'))<90000?0:1)"]
+      interval: 15s
+      retries: 6
+      start_period: 30s
+
+  web:
+    <<: *boot
+    build: {context: ../.., target: web}
+    environment:
+      API_INTERNAL_BASE_URL: http://api:8080
+      WEB_READ_TOKEN: ${WEB_READ_TOKEN}
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: {api: {condition: service_healthy}}
+    networks: [api, operator]
+
+  agent:
+    <<: *boot
+    build: {context: ../../services/agent}
+    environment:
+      ENVIRONMENT: local
+      AGENT_MODE: active
+      AWS_REGION: us-east-1
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:?set BEDROCK_MODEL_ID}
+      API_INTERNAL_BASE_URL: http://api:8080
+      API_SERVICE_TOKEN: ${API_SERVICE_TOKEN}
+      LIVEKIT_URL: ${LIVEKIT_URL:?set LIVEKIT_URL}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}
+    depends_on: {api: {condition: service_healthy}}
+    networks:
+      api: {}
+      egress: {gw_priority: 1}
+
+networks:
+  db: {internal: true}
+  api: {internal: true}
+  egress: {}
+  operator:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  pgdata: {}

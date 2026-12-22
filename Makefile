@@ -26,6 +26,7 @@ terraform-fmt:
 terraform-validate: terraform-fmt
 	@set -e; for dir in infrastructure/terraform/bootstrap infrastructure/terraform/environments/*; do terraform -chdir=$$dir init -input=false -backend=false && terraform -chdir=$$dir validate; done
 	terraform -chdir=infrastructure/terraform/environments/staging test
+	terraform -chdir=infrastructure/terraform/environments/low-cost test
 plan-staging:
 	terraform -chdir=infrastructure/terraform/environments/staging plan -input=false
 

@@ -1,5 +1,7 @@
 # Pre-EHR development and testing costs
 
+For a hosted synthetic test under the $30 planning limit, see the [single-host pilot profile](LOW_COST_PROFILE.md). It is separate from the staging and production designs below.
+
 **Current project budget is $30 total per month.** Develop locally with synthetic data. `make dev` and `make smoke` use local containers and mocked voice providers, giving this path $0 in incremental AWS, LiveKit and Twilio charges. Keep hosted staging and its release workflow disabled under this budget.
 
 ## Monthly synthetic call test estimate
